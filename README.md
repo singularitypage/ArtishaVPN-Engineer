@@ -103,7 +103,7 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 ## Проверка
 
-- Go backend v2.4.0: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
+- Go backend v2.4.1: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
 - ApiClientLiveTest: реальный HTTPS (status 2.2.1, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
