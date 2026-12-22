@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.3.0 (versionCode 4)
+- **Версия:** 1.4.0 (versionCode 5)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -48,6 +48,14 @@
 - Engineer: кнопка «Открыть S-UI панель» в панели разработчика вызывает GET /api/admin/sui/access, кладёт s-ui cookie в CookieManager WebView и открывает полную S-UI панель с автовходом внутри приложения (обновить/закрыть в шапке). Выход на сайте очищает cookie s-ui.
 - Backend v2.4.0; UI изменён на обеих платформах.
 
+## Бесшовное OTA-обновление (v1.4.0)
+
+- Вместо выбора APK через FileProvider установка идёт через **PackageInstaller Session** — как в Discord: только системное подтверждение, без пути/местоположения файла.
+- После нажатия «Обновить приложение» автоматически: скачивание → проверка SHA-256/подписи → передача в PackageInstaller → системное «Обновить». При отсутствии разрешения приложение открывает настройки и продолжает после возврата.
+- `UpdateStatusService` (foreground, specialUse) показывает статус-бар: прогресс загрузки, проверка, установка, ожидание подтверждения.
+- Временный APK после передачи в сессию удаляется. `FileProvider` и `update_file_paths.xml` удалены из обновления.
+- `UpdateInstallReceiver` получает статусы сессии и ведёт состояние `INSTALLING → AWAITING_CONFIRMATION → INSTALLED / ERROR`.
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -55,30 +63,32 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.3.0",
-  "versionCode": 4,
-  "publishedAt": "2026-12-22T11:54:06Z",
-  "notes": "• Новый значок приложения: фирменная «A» с гаечным ключом в янтарном бейдже (adaptive, monochrome и все legacy-плотности).\n• S-UI: у клиента можно удалить все конфиги и создать новые из выбранных inbound-конфигов с нужным протоколом (VLESS/Trojan/Hysteria2/TUIC); быстрый выбор протокола.\n• Кнопка «Открыть S-UI панель» в админке Engineer и сайта: автоматический вход в полную S-UI без ручного логина; в приложении панель открывается внутри WebView.\n• Сайт v2.4.0 и backend: inbounds в снимке S-UI, API смены конфигов, авто-сессия S-UI.",
+  "versionName": "1.4.0",
+  "versionCode": 5,
+  "publishedAt": "2026-12-22T12:32:02Z",
+  "notes": "• Бесшовное обновление: кнопка «Обновить приложение» запускает загрузку, проверку и установку без выбора файла.\n• Статус-бар: постоянное уведомление с прогрессом загрузки, проверкой SHA-256/подписи и установкой.\n• Установка через системный PackageInstaller Session (как в Discord): только системное подтверждение, без пути к APK и FileProvider.\n• Временный APK удаляется после передачи в сессию установки; запрос разрешения обрабатывается автоматически.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.3.0/ArtishaVPN-Engineer-1.3.0.apk",
-      "sha256": "f09c9748fc4787a3ca30599fe251988e599af4c221b5d8976b917a8c9dd0a30c",
-      "sizeBytes": 1746800
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.4.0/ArtishaVPN-Engineer-1.4.0.apk",
+      "sha256": "c6e99a819efd6eefa1822b84eb4873b3c6510b93d4c9fd40fc8cef8c5d8d31d0",
+      "sizeBytes": 1746308
     }
   }
 }
 ```
 
-Алгоритм в `com.artisha.engineer.ota.AppUpdater`:
+### Бесшовное обновление v1.4.0
 
-1. При запуске (`AppState.bootstrap`) и вручную из «Профиль → Обновления приложения» запрашивает latest.json только по HTTPS (редиректы максимум 7 раз, лимит манифеста 64 КБ).
-2. Сравнивает versionCode манифеста с BuildConfig.VERSION_CODE. Если версия не новее — состояние UP_TO_DATE.
-3. Скачивает APK во внутреннюю папку `filesDir/updates/` с прогрессом; временный `.part` удаляется при ошибке.
-4. Проверяет размер, SHA-256, packageName, versionCode и пересечение сертификатов подписи с установленным приложением.
-5. Состояние READY_TO_INSTALL. Установка — только через системный Package Installer (ACTION_VIEW + FileProvider), с запросом разрешения «Установка неизвестных приложений» на Android 8+. После возврата из настроек MainActivity.onResume продолжает установку.
-6. Откат и молчаливая установка не выполняются. Пользователь всегда подтверждает установку в Android.
+1. При запуске (`AppState.bootstrap`) и вручную из «Профиль → Обновления приложения» запрашивает `latest.json` только по HTTPS (редиректы максимум 7 раз, лимит манифеста 64 КБ).
+2. Сравнивает `versionCode` манифеста с `BuildConfig.VERSION_CODE`. Если версия не новее — состояние `UP_TO_DATE`.
+3. Кнопка **«Обновить приложение»** запускает `downloadUpdate(autoInstall = true)`: загрузка идёт во внутреннюю папку, временный `.part` удаляется при ошибке.
+4. `UpdateStatusService` показывает постоянное уведомление в статус-баре: прогресс скачивания, проверка SHA-256/подписи, установка и запрос системного подтверждения.
+5. После скачивания проверяются размер, SHA-256, packageName, versionCode и пересечение сертификатов подписи.
+6. Установка идёт через **PackageInstaller Session** (`MODE_FULL_INSTALL`): проверенный APK копируется в сессию `base.apk`, сессия коммитится с `PendingIntent`-приёмником статуса. Никакого `FileProvider`, `ACTION_VIEW` и выбора файла/пути нет.
+7. Если Android требует разрешение «Установка неизвестных приложений» — открываются настройки, после возврата `MainActivity.onResume` продолжает установку автоматически.
+8. При `STATUS_PENDING_USER_ACTION` показывается только обычное системное окно подтверждения «Обновить». После `STATUS_SUCCESS` приложение заменяется на месте. Временный APK удаляется сразу после передачи в сессию; установочных файлов для пользователя не остаётся.
 
-**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.0.1), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
+**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.4.0), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
 
 ## Сборка
 
@@ -89,7 +99,7 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.3.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.3.0.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.4.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.4.0.apk` (dist/ в .gitignore).
 
 ## Проверка
 
@@ -97,10 +107,10 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 - ApiClientLiveTest: реальный HTTPS (status 2.2.1, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 4.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 5.
 - CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest: 10 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
-APK SHA-256: f09c9748fc4787a3ca30599fe251988e599af4c221b5d8976b917a8c9dd0a30c · 1 746 800 байт.
+APK SHA-256: c6e99a819efd6eefa1822b84eb4873b3c6510b93d4c9fd40fc8cef8c5d8d31d0 · 1 746 308 байт.
 
 Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/10-notifications.png, 12-website-access-request.png, 13-website-rejected.png, 14-app-icon-wrench.png, 15-website-sui-configs.png.

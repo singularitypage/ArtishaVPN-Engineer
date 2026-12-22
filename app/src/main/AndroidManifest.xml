@@ -37,14 +37,14 @@
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Realtime access request and account notifications for Artisha Engineer" />
         </service>
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
+        <service
+            android:name=".ota.UpdateStatusService"
             android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/update_file_paths" />
-        </provider>
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Downloading and installing ArtishaVPN Engineer updates with status-bar progress" />
+        </service>
+        <receiver
+            android:name=".ota.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>

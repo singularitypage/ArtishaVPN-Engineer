@@ -1,15 +1,15 @@
 package com.artisha.engineer.ota
 
 import android.app.Activity
-import android.content.ClipData
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.artisha.engineer.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +31,7 @@ import java.net.UnknownHostException
 import java.security.MessageDigest
 import javax.net.ssl.SSLException
 
-enum class OtaPhase { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, READY_TO_INSTALL, ERROR }
+enum class OtaPhase { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, VERIFYING, READY_TO_INSTALL, INSTALLING, AWAITING_CONFIRMATION, INSTALLED, ERROR }
 
 data class OtaState(
     val phase: OtaPhase = OtaPhase.IDLE,
@@ -43,7 +43,7 @@ data class OtaState(
     val lastCheckedAt: Long = 0L,
 ) {
     val isUpdateAvailable: Boolean get() = manifest?.isNewerThan(BuildConfig.VERSION_CODE) == true
-    val isBusy: Boolean get() = phase == OtaPhase.CHECKING || phase == OtaPhase.DOWNLOADING
+    val isBusy: Boolean get() = phase == OtaPhase.CHECKING || phase == OtaPhase.DOWNLOADING || phase == OtaPhase.VERIFYING || phase == OtaPhase.INSTALLING || phase == OtaPhase.AWAITING_CONFIRMATION
 }
 
 object OtaHashes {
@@ -85,7 +85,9 @@ class AppUpdater private constructor(
     private val updatesDir = File(appContext.filesDir, "updates")
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
+    private var installJob: Job? = null
     private var pendingInstall = false
+    private var autoInstallAfterDownload = false
     @Volatile private var autoCheckRequested = false
 
     fun autoCheckOnLaunch() {
@@ -95,9 +97,9 @@ class AppUpdater private constructor(
     }
 
     fun checkForUpdates() {
-        if (checkJob?.isActive == true || downloadJob?.isActive == true) return
+        if (checkJob?.isActive == true || downloadJob?.isActive == true || installJob?.isActive == true) return
         val previous = _state.value
-        if (previous.phase == OtaPhase.CHECKING || previous.phase == OtaPhase.DOWNLOADING || previous.phase == OtaPhase.READY_TO_INSTALL) return
+        if (previous.phase == OtaPhase.CHECKING || previous.phase == OtaPhase.DOWNLOADING || previous.phase == OtaPhase.VERIFYING || previous.phase == OtaPhase.READY_TO_INSTALL || previous.phase == OtaPhase.INSTALLING || previous.phase == OtaPhase.AWAITING_CONFIRMATION) return
         checkJob = scope.launch {
             _state.update { it.copy(phase = OtaPhase.CHECKING, error = null) }
             try {
@@ -124,12 +126,13 @@ class AppUpdater private constructor(
         }
     }
 
-    fun downloadUpdate() {
+    fun downloadUpdate(autoInstall: Boolean = false) {
         val snapshot = _state.value
         val manifest = snapshot.manifest ?: return
         if (!manifest.isNewerThan(currentVersionCode)) return
         if (snapshot.phase != OtaPhase.AVAILABLE && snapshot.phase != OtaPhase.ERROR) return
         if (downloadJob?.isActive == true) return
+        autoInstallAfterDownload = autoInstall
         downloadJob = scope.launch {
             updatesDir.mkdirs()
             val target = apkFile(manifest)
@@ -137,6 +140,7 @@ class AppUpdater private constructor(
             cleanupOldDownloads(target.name)
             part.delete()
             _state.update { it.copy(phase = OtaPhase.DOWNLOADING, progress = 0f, downloadedBytes = 0L, totalBytes = manifest.apk.sizeBytes ?: 0L, error = null) }
+            UpdateStatusService.start(appContext)
             try {
                 val connection = openHttps(manifest.apk.url, "application/vnd.android.package-archive")
                 try {
@@ -160,12 +164,14 @@ class AppUpdater private constructor(
                             }
                         }
                     }
+                    _state.update { it.copy(phase = OtaPhase.VERIFYING, progress = 1f) }
                     if (manifest.apk.sizeBytes != null && part.length() != manifest.apk.sizeBytes) throw OtaException("Размер скачанного APK не совпадает с манифестом — файл удалён")
                     if (!OtaHashes.matches(part, manifest.apk.sha256)) throw OtaException("Контрольная сумма APK не совпала — файл удалён")
                     validateApk(part, manifest.versionCode)
                     if (target.exists() && !target.delete()) throw OtaException("Не удалось заменить предыдущую загрузку")
                     if (!part.renameTo(target)) { part.copyTo(target, overwrite = true); part.delete() }
                     _state.update { it.copy(phase = OtaPhase.READY_TO_INSTALL, progress = 1f, downloadedBytes = target.length(), totalBytes = target.length(), error = null) }
+                    if (autoInstallAfterDownload) { autoInstallAfterDownload = false; installUpdate(appContext) }
                 } finally { connection.disconnect() }
             } catch (e: CancellationException) { part.delete(); throw e }
             catch (e: Exception) { part.delete(); _state.update { it.copy(phase = OtaPhase.ERROR, progress = 0f, downloadedBytes = 0L, error = userMessage(e)) } }
@@ -177,7 +183,7 @@ class AppUpdater private constructor(
         if (snapshot.phase != OtaPhase.READY_TO_INSTALL) return false
         val manifest = snapshot.manifest ?: return false
         val file = apkFile(manifest)
-        if (!file.isFile) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Файл обновления не найден — скачайте заново") }; return false }
+        if (!file.isFile) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Загрузка обновления не найдена — начните обновление заново") }; return false }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
             pendingInstall = true
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
@@ -186,26 +192,80 @@ class AppUpdater private constructor(
             return false
         }
         pendingInstall = false
-        return try { launchInstaller(context, file); true } catch (_: Exception) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Не удалось открыть установщик Android") }; false }
+        return startInstallerSession(file, manifest)
     }
 
-    /** Must be called from the host Activity's onResume: after the user enables install permission we open the installer. */
+    /** Called from MainActivity.onResume: after the user enables install permission we continue with PackageInstaller. */
     fun onHostResumed(activity: Activity) {
         if (!pendingInstall) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) return
         pendingInstall = false
-        val manifest = _state.value.manifest ?: return
+        val snapshot = _state.value
+        val manifest = snapshot.manifest ?: return
+        if (snapshot.phase != OtaPhase.READY_TO_INSTALL) return
         val file = apkFile(manifest)
-        if (!file.isFile) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Файл обновления не найден — скачайте заново") }; return }
-        try { launchInstaller(activity, file) } catch (_: Exception) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Не удалось открыть установщик Android") } }
+        if (!file.isFile) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Загрузка обновления не найдена — начните обновление заново") }; return }
+        startInstallerSession(file, manifest)
     }
 
-    private fun launchInstaller(context: Context, file: File) {
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        intent.clipData = ClipData.newRawUri("ArtishaVPN Engineer update", uri)
-        context.startActivity(intent)
+    /**
+     * Hands the verified bytes to Android's PackageInstaller session. The user sees only the normal
+     * system "Update app" confirmation (like Discord), not a file picker or a file path. The private
+     * download is deleted as soon as the session owns the bytes.
+     */
+    private fun startInstallerSession(file: File, manifest: OtaManifest): Boolean {
+        if (installJob?.isActive == true) return false
+        _state.update { it.copy(phase = OtaPhase.INSTALLING, error = null) }
+        UpdateStatusService.start(appContext)
+        installJob = scope.launch {
+            val installer = appContext.packageManager.packageInstaller
+            var sessionId = -1
+            try {
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(appContext.packageName)
+                    setSize(file.length())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
+                sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    session.openWrite("base.apk", 0, file.length()).use { output ->
+                        file.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+                        session.fsync(output)
+                    }
+                    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_UPDATE_CURRENT
+                    val statusIntent = Intent(appContext, UpdateInstallReceiver::class.java).setAction(UpdateInstallReceiver.ACTION_INSTALL_STATUS)
+                    val sender = PendingIntent.getBroadcast(appContext, sessionId, statusIntent, flags).intentSender
+                    session.commit(sender)
+                }
+                file.delete()
+            } catch (e: Exception) {
+                if (sessionId >= 0) try { installer.abandonSession(sessionId) } catch (_: Exception) {}
+                _state.update { it.copy(phase = OtaPhase.ERROR, error = "Не удалось запустить установку: " + (e.message ?: "PackageInstaller")) }
+            }
+        }
+        return true
+    }
+
+    /** Called by UpdateInstallReceiver after PackageInstaller returns a session status. */
+    fun handleInstallerStatus(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                if (confirm != null) {
+                    _state.update { it.copy(phase = OtaPhase.AWAITING_CONFIRMATION, error = null) }
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { context.startActivity(confirm) } catch (e: Exception) { _state.update { it.copy(phase = OtaPhase.ERROR, error = "Не удалось открыть системное подтверждение установки") } }
+                } else _state.update { it.copy(phase = OtaPhase.ERROR, error = "Система не вернула окно подтверждения установки") }
+            }
+            PackageInstaller.STATUS_SUCCESS -> _state.update { it.copy(phase = OtaPhase.INSTALLED, progress = 1f, error = null) }
+            else -> {
+                val reason = message.ifBlank { "код $status" }
+                _state.update { it.copy(phase = OtaPhase.ERROR, error = "Установка не завершена: " + reason) }
+            }
+        }
     }
 
     private fun fetchManifest(): OtaManifest = OtaManifestParser.parse(fetchText(manifestUrl, 64 * 1024))
