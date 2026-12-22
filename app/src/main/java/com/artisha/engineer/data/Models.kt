@@ -17,6 +17,8 @@ data class UserDto(
     val telegramId: Long?, val telegramUsername: String?, val createdAt: Long,
     val lastLoginAt: Long?, val keyCreatedAt: Long?, val accessCodeExpiresAt: Long?,
     val suiClientId: Long?,
+    val rejected: Boolean = false,
+    val rejectionReason: String = "",
 ) {
     val isAdmin: Boolean get() = role == "admin"
     val displayName: String get() = if (name.isNotBlank()) name else realName.ifBlank { email }
@@ -32,6 +34,8 @@ data class UserDto(
             createdAt = o.optLong("created_at"), lastLoginAt = o.longOrNull("last_login_at"),
             keyCreatedAt = o.longOrNull("key_created_at"), accessCodeExpiresAt = o.longOrNull("access_code_expires_at"),
             suiClientId = o.longOrNull("sui_client_id"),
+            rejected = o.bool("rejected"),
+            rejectionReason = o.s("rejection_reason"),
         )
     }
 }
@@ -194,4 +198,26 @@ data class SuiSnapshot(
         val clients = mutableListOf<SuiClient>(); o.optJSONArray("clients")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { clients.add(SuiClient.fromJson(it)) } }
         return SuiSnapshot(o.optLong("at"), o.optInt("total"), o.optInt("online"), o.optInt("enabled"), o.optInt("disabled"), o.optInt("expired"), o.optInt("linked"), o.optLong("used_bytes"), o.optLong("volume_bytes"), o.bool("enable_traffic"), clients, SuiSyncStatus.fromJson(o.optJSONObject("sync")))
     } }
+}
+
+
+data class AppNotification(
+    val id: Long, val kind: String, val title: String, val body: String, val createdAt: Long,
+    val read: Boolean, val dataUserId: Long?, val dataName: String, val dataEmail: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): AppNotification {
+            val d = o.optJSONObject("data")
+            return AppNotification(o.optLong("id"), o.s("kind"), o.s("title"), o.s("body"), o.optLong("created_at"), o.bool("read"), d?.longOrNull("user_id"), d?.s("name") ?: "", d?.s("email") ?: "")
+        }
+    }
+}
+data class NotificationFeed(val items: List<AppNotification>, val unread: Int, val latestId: Long) {
+    companion object {
+        fun fromJson(o: JSONObject): NotificationFeed {
+            val list = mutableListOf<AppNotification>()
+            o.optJSONArray("notifications")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { list.add(AppNotification.fromJson(it)) } }
+            return NotificationFeed(list, o.optInt("unread"), o.optLong("latest_id"))
+        }
+    }
 }

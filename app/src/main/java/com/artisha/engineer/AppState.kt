@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminOverview
 import com.artisha.engineer.data.AndroidLatest
+import com.artisha.engineer.data.AppNotification
 import com.artisha.engineer.data.ApiClient
 import com.artisha.engineer.data.ApiException
 import com.artisha.engineer.data.AuthMethods
@@ -42,6 +43,11 @@ class AppState(val context: Context) {
     var adminError by mutableStateOf<String?>(null)
     var adminSui by mutableStateOf<SuiSnapshot?>(null)
     var adminSuiError by mutableStateOf<String?>(null)
+    var notifications by mutableStateOf<List<AppNotification>>(emptyList())
+    var notificationUnread by mutableStateOf(0)
+    var accessRequestNotification by mutableStateOf<AppNotification?>(null)
+    var notificationLoaded by mutableStateOf(false)
+    private val dismissedNotificationIds = mutableSetOf<Long>()
     var previewNoNetwork by mutableStateOf(false)
     var googleWebOpen by mutableStateOf(false)
     var googleWebInvite by mutableStateOf("")
@@ -132,8 +138,60 @@ class AppState(val context: Context) {
         catch (_: UnauthorizedException) { me = null; false }
         catch (t: Throwable) { toast(msg(t)); lastError = msg(t); false }
     }
+
+    suspend fun pollNotifications() {
+        if (previewNoNetwork || me == null) return
+        try {
+            val feed = api.notifications()
+            notifications = feed.items
+            notificationUnread = feed.unread
+            notificationLoaded = true
+            accessRequestNotification?.let { current ->
+                val fresh = feed.items.firstOrNull { it.id == current.id }
+                if (fresh == null || fresh.read) accessRequestNotification = null
+            }
+            if (accessRequestNotification == null) {
+                val candidate = feed.items.firstOrNull { it.kind == "access_request" && !it.read && it.dataUserId != null && !dismissedNotificationIds.contains(it.id) }
+                if (candidate != null) {
+                    dismissedNotificationIds.add(candidate.id)
+                    accessRequestNotification = candidate
+                }
+            }
+        } catch (_: UnauthorizedException) { me = null }
+        catch (_: Throwable) {}
+    }
+    suspend fun pollPendingState() {
+        if (previewNoNetwork || me == null) return
+        val before = me?.accessState ?: return
+        if (before == "active" || before == "profile_required") return
+        try {
+            val fresh = api.getMe()
+            me = fresh
+            if (before == "awaiting_code" && fresh.accessState == "active") toast("Доступ одобрен — ключ готов.")
+        } catch (_: UnauthorizedException) { me = null } catch (_: Throwable) {}
+    }
+    suspend fun markNotificationRead(id: Long) {
+        try {
+            val res = api.markNotificationRead(id)
+            notificationUnread = res.optInt("unread", notificationUnread)
+            notifications = notifications.map { if (it.id == id) it.copy(read = true) else it }
+        } catch (_: Throwable) {}
+    }
+    suspend fun deferAccessRequest() {
+        val n = accessRequestNotification ?: return
+        if (!n.read) markNotificationRead(n.id)
+        accessRequestNotification = null
+    }
+    suspend fun completeAccessRequest(n: AppNotification) {
+        if (!n.read) markNotificationRead(n.id)
+        notifications = notifications.map { if (it.id == n.id) it.copy(read = true) else it }
+        accessRequestNotification = null
+        if (adminOverview != null) loadAdmin()
+        pollNotifications()
+    }
     suspend fun logout() {
         try { api.logout() } catch (_: Throwable) {}
         me = null; adminOverview = null; adminLive = null; authNotice = null
+        notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; notificationLoaded = false; dismissedNotificationIds.clear()
     }
 }

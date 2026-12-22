@@ -1,10 +1,15 @@
 package com.artisha.engineer
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,8 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.artisha.engineer.notifications.NotificationPollService
 import com.artisha.engineer.ota.AppUpdater
 import com.artisha.engineer.ui.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -31,6 +40,26 @@ class MainActivity : ComponentActivity() {
                 val state = remember { AppState(applicationContext) }
                 val scope = rememberCoroutineScope()
                 LaunchedEffect(Unit) { state.bootstrap(scope) }
+                val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+                val activeUserId = state.me?.user?.id
+                LaunchedEffect(activeUserId, state.booting) {
+                    val uid = state.me?.user?.id
+                    if (uid == null) {
+                        if (!state.booting) NotificationPollService.stop(applicationContext)
+                        return@LaunchedEffect
+                    }
+                    NotificationPollService.start(applicationContext, uid)
+                    while (isActive) {
+                        state.pollNotifications()
+                        state.pollPendingState()
+                        delay(1000)
+                    }
+                }
+                LaunchedEffect(activeUserId) {
+                    if (activeUserId != null && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
                 val link by deepLink
                 LaunchedEffect(link) {
                     val raw = link ?: return@LaunchedEffect
@@ -46,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Root(state)
                 if (state.updatesOpen) UpdateDialog(state)
+                if (state.accessRequestNotification != null) AccessRequestDialog(state)
             }
         }
     }
@@ -64,6 +94,7 @@ private fun Root(state: AppState) {
         state.me?.accessState == "profile_required" -> OnboardingScreen(state)
         state.me?.accessState == "awaiting_code" -> { val scope = rememberCoroutineScope(); AwaitCodeScreen(state, onLogout = { scope.launch { state.logout() } }) }
         state.me?.accessState == "suspended" -> SuspendedScreen(state)
+        state.me?.accessState == "rejected" -> RejectedScreen(state)
         else -> MainShell(state)
     }
 }

@@ -148,6 +148,9 @@ class ApiClient(context: Context) {
     suspend fun telegramStatus(nonce: String): JSONObject = getJson("/auth/telegram/status?nonce=" + URLEncoder.encode(nonce, "UTF-8"))
     suspend fun telegramCode(nonce: String, code: String): TelegramResult { val o = postJson("/auth/telegram/code", mapOf("nonce" to nonce, "code" to code)); return TelegramResult(o.optBoolean("ok"), o.optString("state"), o.optString("next")) }
 
+    suspend fun notifications(after: Long = 0L): NotificationFeed = NotificationFeed.fromJson(getJson("/api/notifications?limit=50" + if (after > 0) "&after=" + after else ""))
+    suspend fun markNotificationRead(id: Long): JSONObject = postJson("/api/notifications/" + id + "/read")
+    suspend fun markAllNotificationsRead(): JSONObject = postJson("/api/notifications/read-all")
     suspend fun adminOverview(): AdminOverview = AdminOverview.fromJson(getJson("/api/admin/overview"))
     suspend fun adminLive(): AdminLive = AdminLive.fromJson(getJson("/api/admin/live"))
     suspend fun adminSuiSnapshot(): SuiSnapshot = SuiSnapshot.fromJson(getJson("/api/admin/sui/snapshot"))

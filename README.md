@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.1.0 (versionCode 2)
+- **Версия:** 1.2.0 (versionCode 3)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -30,6 +30,15 @@
 - Новые API: GET /api/admin/sui/snapshot, POST /api/admin/sui/sync, POST /api/admin/sui/clients/{id}/enable|reset-traffic|policy; /api/me key теперь отдаёт last_online, last_ip_count, limit_ip, ip_limit_mode, auto_reset, reset_days, next_reset.
 - На сайте в профиле пользователя появилась строка S-UI активность / IP сейчас / лимит / автосброс.
 
+## Уведомления и живые заявки (v1.2.0)
+
+- Вкладка **«Уведомления»** с бейджем непрочитанных: новые заявки, одобрение, отказ, выдача кода, лимиты, перевыпуск ключа, приостановка/восстановление, роли и важные объявления.
+- Глобальное большое окно новой заявки: **«Одобрить без кода»**, «Одобрить и выдать код», «Отклонить заявку». Работает из любого экрана, включая запуск приложения.
+- Фоновая служба NotificationPollService (foreground service, specialUse) опрашивает /api/notifications каждые 1.5 с и показывает системные push-уведомления, когда приложение закрыто. В приложении опрос и проверка статуса анкеты — каждую секунду. Требуется разрешение Android 13+ POST_NOTIFICATIONS.
+- Новые API: GET /api/notifications?after=, POST /api/notifications/{id}/read, POST /api/notifications/read-all, POST /api/admin/users/{id}/approve-direct, POST /api/admin/users/{id}/reject-request.
+- Отказ сохраняет запись со статусом access_state=rejected (колонки rejected_at/rejected_by/rejection_reason) и отправляет пользователю уведомление; одобрение без кода сразу активирует аккаунт и выпускает VPN-ключ.
+- Сайт v2.3.0: центр уведомлений (колокольчик), браузерные Notification API-уведомления, такое же окно заявки, кнопки «Одобрить без кода»/«Отклонить заявку» в списке, автоопрос /api/me каждую 1 секунду на экране ожидания.
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -37,15 +46,15 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.1.0",
-  "versionCode": 2,
-  "publishedAt": "2026-12-22T03:59:06Z",
-  "notes": "• S-UI: живой снимок клиентов — online, трафик up/down, последняя активность, IP, лимит и автосброс.\n• Управление из Engineer: включить/выключить клиента, сбросить трафик, настроить лимит IP и автосброс.\n• Синхронизация S-UI с базой сайта: автоматически и по кнопке; в «Моём ключе» — активность и лимиты.\n• Сайт v2.2.1: новая админ-панель S-UI с поиском, фильтрами и действиями.",
+  "versionName": "1.2.0",
+  "versionCode": 3,
+  "publishedAt": "2026-12-22T11:20:30Z",
+  "notes": "• Push-уведомления Artisha Engineer: новые заявки, одобрение, отказ, выдача кода, лимиты, перевыпуск ключа, приостановка, восстановление, роли и важные объявления.\n• Большое окно новой заявки с кнопками «Одобрить без кода», «Одобрить и выдать код» и «Отклонить заявку».\n• Фоновая служба уведомлений с системными push и обновлением каждую секунду; вкладка «Уведомления» с бейджем.\n• Сайт v2.3.0: центр уведомлений, браузерные уведомления, окно заявки, кнопка одобрения без кода и автоопрос статуса анкеты каждую секунду.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.1.0/ArtishaVPN-Engineer-1.1.0.apk",
-      "sha256": "dfb26d312a50432b50b1551c9f8148967f58a3e226b1c3b044c56a097fc5b3ff",
-      "sizeBytes": 1657564
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.2.0/ArtishaVPN-Engineer-1.2.0.apk",
+      "sha256": "9630270894fec89f79e82d6eaf8cdb52fb361753b64d4806d78716f2dee310b4",
+      "sizeBytes": 1674828
     }
   }
 }
@@ -71,18 +80,18 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.1.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.1.0.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.2.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.2.0.apk` (dist/ в .gitignore).
 
 ## Проверка
 
-- Go backend v2.2.1: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
+- Go backend v2.3.0: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
 - ApiClientLiveTest: реальный HTTPS (status 2.2.1, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 2.
-- CabinetScreensScreenshotTest + AdminSuiScreenshotTest: 9 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 3.
+- CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest: 10 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
-APK SHA-256: `dfb26d312a50432b50b1551c9f8148967f58a3e226b1c3b044c56a097fc5b3ff` · 1 657 564 байт.
+APK SHA-256: 9630270894fec89f79e82d6eaf8cdb52fb361753b64d4806d78716f2dee310b4 · 1 674 828 байт.
 
-Скриншоты: [docs/screenshots](docs/screenshots) · сайт: docs/screenshots/10-website-sui-console.png.
+Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/10-notifications.png, 12-website-access-request.png, 13-website-rejected.png.

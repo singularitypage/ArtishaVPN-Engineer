@@ -80,13 +80,13 @@ fun MainShell(state: AppState) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = buildList {
         add(MainTab("Кабинет", Icons.Rounded.Dashboard)); add(MainTab("Ключ", Icons.Rounded.Key))
-        if (user.isAdmin) add(MainTab("Админ", Icons.Rounded.AdminPanelSettings)); add(MainTab("Профиль", Icons.Rounded.Person))
+        if (user.isAdmin) add(MainTab("Админ", Icons.Rounded.AdminPanelSettings)); add(MainTab("Уведомления", Icons.Rounded.Notifications)); add(MainTab("Профиль", Icons.Rounded.Person))
     }
     if (tab !in tabs.indices) tab = 0
     LaunchedEffect(Unit) { state.reloadMe() }
     Scaffold(containerColor = Ab.bg, bottomBar = {
         NavigationBar(containerColor = Ab.surface, tonalElevation = 0.dp) {
-            tabs.forEachIndexed { i, t -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(t.icon, null, modifier = Modifier.size(22.dp)) }, label = { Text(t.label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Ab.accent, selectedTextColor = Ab.accent, indicatorColor = Ab.accent.copy(alpha = 0.14f), unselectedIconColor = Ab.dim, unselectedTextColor = Ab.muted)) }
+            tabs.forEachIndexed { i, t -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { if (t.label == "Уведомления" && state.notificationUnread > 0) BadgedBox(badge = { Badge(containerColor = Ab.red, contentColor = Color(0xFF1B0609)) { Text(if (state.notificationUnread > 99) "99+" else state.notificationUnread.toString(), fontSize = 9.sp) } }) { Icon(t.icon, null, modifier = Modifier.size(22.dp)) } else Icon(t.icon, null, modifier = Modifier.size(22.dp)) }, label = { Text(t.label, fontSize = if (t.label == "Уведомления") 9.5.sp else 10.5.sp, fontWeight = FontWeight.SemiBold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Ab.accent, selectedTextColor = Ab.accent, indicatorColor = Ab.accent.copy(alpha = 0.14f), unselectedIconColor = Ab.dim, unselectedTextColor = Ab.muted)) }
         }
     }) { pad ->
         AppBackground {
@@ -95,6 +95,7 @@ fun MainShell(state: AppState) {
                     "Кабинет" -> DashboardScreen(state, onOpenKey = { tab = tabs.indexOfFirst { it.label == "Ключ" } })
                     "Ключ" -> KeyScreen(state)
                     "Админ" -> AdminRoot(state)
+                    "Уведомления" -> NotificationsScreen(state)
                     else -> ProfileScreen(state)
                 }
             }

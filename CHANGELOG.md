@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 22.12.2026
+
+- Push-уведомления: вкладка «Уведомления» с бейджем, foreground polling-служба, системные уведомления Android.
+- Глобальное окно новой заявки: «Одобрить без кода», «Одобрить и выдать код», «Отклонить заявку».
+- Новые события: access_request, access_approved, access_rejected, access_code_issued, limits_changed, key_rotated, account_suspended, access_restored, role_changed, maintenance.
+- API /api/notifications + read/read-all; approve-direct и reject-request; access_state=rejected.
+- Сайт v2.3.0: центр уведомлений, браузерные Notification API, окно заявки, автоопрос статуса анкеты каждую секунду.
+
 ## Backend 2.2.1 — 22.12.2026
 
 - Исправлено создание ключа у новых пользователей: убран ручной Host-заголовок в SuiService, из-за которого Go cookie jar терял s-ui cookie после успешного login (VPN core API did not create a session). Добавлен регрессионный тест.

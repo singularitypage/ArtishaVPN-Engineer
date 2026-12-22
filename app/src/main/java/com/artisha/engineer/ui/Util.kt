@@ -27,7 +27,7 @@ fun actionTitle(action: String): String = when (action) {
     "login_first" -> "Первый вход"; "logout" -> "Выход"; "access_granted" -> "Код активирован"
     "access_code_issued" -> "Выдан код доступа"; "access_code_revoked" -> "Код доступа отозван"
     "profile_registered" -> "Анкета заполнена"; "avatar_updated" -> "Аватар обновлён"; "avatar_removed" -> "Аватар удалён"
-    "user_approved" -> "Пользователь одобрен"; "user_suspended" -> "Пользователь приостановлен"; "user_deleted" -> "Пользователь удалён"
+    "user_approved" -> "Пользователь одобрен"; "access_request_rejected" -> "Заявка отклонена"; "access_redeemed" -> "Доступ активирован по коду"; "user_suspended" -> "Пользователь приостановлен"; "user_deleted" -> "Пользователь удалён"
     "manual_account_created" -> "Создан вручную"; "admin_granted" -> "Назначен администратор"; "admin_demoted" -> "Снят администратор"
     "invite_created" -> "Приглашение создано"; "invite_revoked" -> "Приглашение отозвано"
     "key_issued" -> "Ключ выпущен"; "key_revoked" -> "Ключ отозван"; "key_rotated_by_admin" -> "Ключ перевыпущен админом"
@@ -37,8 +37,8 @@ fun actionTitle(action: String): String = when (action) {
 }
 fun roleLabel(role: String): String = if (role == "admin") "Администратор" else "Пользователь"
 fun accessStateLabel(state: String): String = when (state) {
-    "active" -> "Активен"; "profile_required" -> "Нужна анкета"; "awaiting_code" -> "Ждёт код"; "suspended" -> "Приостановлен"; else -> state
+    "active" -> "Активен"; "profile_required" -> "Нужна анкета"; "awaiting_code" -> "Ждёт код"; "suspended" -> "Приостановлен"; "rejected" -> "Заявка отклонена"; else -> state
 }
 fun stateColor(state: String): androidx.compose.ui.graphics.Color = when (state) {
-    "active" -> Ab.green; "awaiting_code", "profile_required" -> Ab.amber; "suspended" -> Ab.red; else -> Ab.muted
+    "active" -> Ab.green; "awaiting_code", "profile_required" -> Ab.amber; "suspended", "rejected" -> Ab.red; else -> Ab.muted
 }
