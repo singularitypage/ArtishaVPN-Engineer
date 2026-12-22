@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ApiClientSessionLiveTest {
     @Test fun exchangeTicketStoresSessionCookieAndCsrfAndLogoutClearsIt() = runBlocking {
-        val ticket = System.getenv("MOBILE_TICKET") ?: return@runBlocking
+        val ticket = System.getenv("MOBILE_TICKET"); if (ticket.isNullOrBlank()) return@runBlocking
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.getSharedPreferences("artisha_cabinet_session", Context.MODE_PRIVATE).edit().clear().commit()
         val api = ApiClient(ctx)
