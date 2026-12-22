@@ -173,6 +173,7 @@ data class SuiClient(
     val expiry: Long, val lastOnline: Long, val lastIpCount: Long, val limitIp: Long,
     val ipLimitMode: String, val autoReset: Boolean, val resetDays: Long, val nextReset: Long,
     val online: Boolean, val linkedUserId: Long?, val linkedEmail: String?, val linkedName: String?,
+    val inbounds: List<Long> = emptyList(),
 ) {
     companion object {
         fun fromJson(o: JSONObject): SuiClient = SuiClient(
@@ -184,19 +185,25 @@ data class SuiClient(
             nextReset = o.optLong("next_reset"), online = o.bool("online"), linkedUserId = o.longOrNull("linked_user_id"),
             linkedEmail = if (o.isNull("linked_email")) null else o.s("linked_email"),
             linkedName = if (o.isNull("linked_name")) null else o.s("linked_name"),
+            inbounds = o.optJSONArray("inbounds")?.let { a -> (0 until a.length()).map { a.optLong(it) } } ?: emptyList(),
         )
     }
 }
 data class SuiSyncStatus(val at: Long, val ok: Boolean, val changed: Int, val total: Int, val online: Int, val error: String) {
     companion object { fun fromJson(o: JSONObject?): SuiSyncStatus = if (o == null) SuiSyncStatus(0,false,0,0,0,"") else SuiSyncStatus(o.optLong("at"), o.bool("ok"), o.optInt("changed"), o.optInt("total"), o.optInt("online"), o.s("error")) }
 }
+data class SuiInbound(val id: Long, val type: String, val tag: String, val listen: String, val listenPort: Long, val tlsId: Long, val usersCount: Int) {
+    companion object { fun fromJson(o: JSONObject) = SuiInbound(o.optLong("id"), o.s("type"), o.s("tag"), o.s("listen"), o.optLong("listen_port"), o.optLong("tls_id"), o.optInt("users_count")) }
+}
 data class SuiSnapshot(
     val at: Long, val total: Int, val online: Int, val enabled: Int, val disabled: Int, val expired: Int, val linked: Int,
     val usedBytes: Long, val volumeBytes: Long, val enableTraffic: Boolean, val clients: List<SuiClient>, val sync: SuiSyncStatus,
+    val inbounds: List<SuiInbound> = emptyList(),
 ) {
     companion object { fun fromJson(o: JSONObject): SuiSnapshot {
         val clients = mutableListOf<SuiClient>(); o.optJSONArray("clients")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { clients.add(SuiClient.fromJson(it)) } }
-        return SuiSnapshot(o.optLong("at"), o.optInt("total"), o.optInt("online"), o.optInt("enabled"), o.optInt("disabled"), o.optInt("expired"), o.optInt("linked"), o.optLong("used_bytes"), o.optLong("volume_bytes"), o.bool("enable_traffic"), clients, SuiSyncStatus.fromJson(o.optJSONObject("sync")))
+        val inbounds = mutableListOf<SuiInbound>(); o.optJSONArray("inbounds")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { inbounds.add(SuiInbound.fromJson(it)) } }
+        return SuiSnapshot(o.optLong("at"), o.optInt("total"), o.optInt("online"), o.optInt("enabled"), o.optInt("disabled"), o.optInt("expired"), o.optInt("linked"), o.optLong("used_bytes"), o.optLong("volume_bytes"), o.bool("enable_traffic"), clients, SuiSyncStatus.fromJson(o.optJSONObject("sync")), inbounds)
     } }
 }
 
@@ -220,4 +227,8 @@ data class NotificationFeed(val items: List<AppNotification>, val unread: Int, v
             return NotificationFeed(list, o.optInt("unread"), o.optLong("latest_id"))
         }
     }
+}
+
+data class SuiPanelAccess(val url: String, val cookieName: String, val cookieValue: String) {
+    companion object { fun fromJson(o: JSONObject) = SuiPanelAccess(o.s("url"), o.s("cookie_name"), o.s("cookie_value")) }
 }

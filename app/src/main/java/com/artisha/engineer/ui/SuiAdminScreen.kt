@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -17,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +49,7 @@ fun AdminSuiSection(state: AppState, scope: CoroutineScope) {
     var busy by remember { mutableStateOf(false) }
     var resetTarget by remember { mutableStateOf<SuiClient?>(null) }
     var policyTarget by remember { mutableStateOf<SuiClient?>(null) }
+    var configTarget by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) { state.loadAdminSui() }
 
     fun syncNow() {
@@ -75,6 +78,7 @@ fun AdminSuiSection(state: AppState, scope: CoroutineScope) {
         })
     }
     policyTarget?.let { target -> SuiPolicyDialog(state, target, onClose = { policyTarget = null }) }
+    configTarget?.let { id -> SuiConfigsDialog(state, id) { configTarget = null } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLine("S-UI LIVE", "Клиенты S-UI")
@@ -110,13 +114,14 @@ fun AdminSuiSection(state: AppState, scope: CoroutineScope) {
         }
         rows = when (sort) { "name" -> rows.sortedBy { it.name.lowercase() }; "last" -> rows.sortedByDescending { it.lastOnline }; "id" -> rows.sortedBy { it.id }; else -> rows.sortedByDescending { it.used } }
         if (rows.isEmpty()) EmptyMessage("Нет клиентов под текущий фильтр")
-        rows.forEach { c -> SuiClientCard(c, busy, onToggle = { toggle(c) }, onReset = { resetTarget = c }, onPolicy = { policyTarget = c }) }
+        val inbByID = data.inbounds.associateBy { it.id }
+        rows.forEach { c -> SuiClientCard(c, busy, protocols = c.inbounds.mapNotNull { inbByID[it]?.type?.uppercase() }.distinct().sorted().joinToString(" / "), onToggle = { toggle(c) }, onReset = { resetTarget = c }, onPolicy = { policyTarget = c }, onConfigs = { configTarget = c.id }) }
         if (rows.isNotEmpty()) Text("Показано " + rows.size + " из " + data.total + " · обновление снимка по кнопке «Синхронизировать»", color = Ab.dim, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun SuiClientCard(c: SuiClient, busy: Boolean, onToggle: () -> Unit, onReset: () -> Unit, onPolicy: () -> Unit) {
+private fun SuiClientCard(c: SuiClient, busy: Boolean, protocols: String = "", onToggle: () -> Unit, onReset: () -> Unit, onPolicy: () -> Unit, onConfigs: () -> Unit) {
     val expired = c.expiry > 0 && c.expiry * 1000 < System.currentTimeMillis()
     GlassCard(padding = 13.dp, line = if (c.online) Ab.green.copy(alpha = 0.32f) else Ab.line) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -137,7 +142,10 @@ private fun SuiClientCard(c: SuiClient, busy: Boolean, onToggle: () -> Unit, onR
         Text("Трафик " + bytesHuman(c.used) + " / " + (if (c.volume > 0) bytesHuman(c.volume) else "∞") + "  ·  срок " + (if (c.expiry > 0) dateShort(c.expiry) else "∞"), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
         Text("Активность " + (if (c.lastOnline > 0) timeAgo(c.lastOnline) else "—") + "  ·  IP сейчас " + c.lastIpCount + "  ·  автосброс " + (if (c.autoReset) c.resetDays.toString() + " дн." else "выкл"), color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         if (c.group.isNotBlank() || c.desc.isNotBlank()) { Spacer(Modifier.height(2.dp)); Text(listOf(c.group, c.desc).filter { it.isNotBlank() }.joinToString(" · "), color = Ab.dim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Spacer(Modifier.height(5.dp)); Text(if (c.inbounds.isEmpty()) "Конфиги не назначены" else "Конфиги: " + c.inbounds.size + " · " + protocols, color = if (c.inbounds.isEmpty()) Ab.amber else Ab.accent, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
+        SecondaryButton("Конфиги и протоколы (" + c.inbounds.size + ")", icon = Icons.Rounded.SettingsEthernet, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onConfigs)
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SecondaryButton(if (c.enable) "Выкл" else "Вкл", icon = Icons.Rounded.PowerSettingsNew, modifier = Modifier.weight(1f), enabled = !busy, color = if (c.enable) Ab.amber else Ab.green, onClick = onToggle)
             SecondaryButton("Сброс", icon = Icons.Rounded.RestartAlt, modifier = Modifier.weight(1f), enabled = !busy, color = Ab.red, onClick = onReset)
@@ -169,6 +177,48 @@ private fun SuiPolicyDialog(state: AppState, client: SuiClient, onClose: () -> U
                     busy = true
                     scope.launch { try { state.api.adminPost("/api/admin/sui/clients/" + client.id + "/policy", JSONObject().put("limit_ip", lim).put("auto_reset", d > 0).put("reset_days", d)); state.loadAdminSui(); state.toast("Политика клиента сохранена"); onClose() } catch (e: ApiException) { err = e.message } catch (t: Throwable) { err = t.message ?: "Ошибка" } finally { busy = false } }
                 })
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SuiConfigsDialog(state: AppState, clientId: Long, onClose: () -> Unit) {
+    val snap = state.adminSui
+    val client = snap?.clients?.firstOrNull { it.id == clientId } ?: return
+    val inbounds = snap.inbounds
+    val scope = rememberCoroutineScope()
+    var selected by remember(clientId) { mutableStateOf(client.inbounds.toSet()) }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val types = inbounds.map { it.type }.distinct().sorted()
+    Dialog(onDismissRequest = { if (!busy) onClose() }) {
+        GlassCard(Modifier.fillMaxWidth(), color = Color(0xFF0C1E32), line = Ab.lineBright) {
+            Column(Modifier.heightIn(max = 720.dp).verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("S-UI · КОНФИГИ КЛИЕНТА", Ab.accent); Text(client.name, style = MaterialTheme.typography.titleLarge); Text("#" + client.id + " · " + client.linkedEmail.orEmpty().ifBlank { "без привязки к сайту" }, color = Ab.muted, style = MaterialTheme.typography.bodySmall) }; TinyIconButton(Icons.Rounded.Close, onClose) }
+                Spacer(Modifier.height(8.dp)); Text("Отметь конфиги, которые должны быть у клиента. Можно удалить все текущие и создать новые с выбранным протоколом.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                if (inbounds.isEmpty()) { Spacer(Modifier.height(10.dp)); EmptyMessage("В S-UI нет inbounds-конфигов") } else {
+                    Spacer(Modifier.height(8.dp)); Text("Быстрый выбор протокола:", color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(5.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        types.forEach { type -> SuiChip(type.uppercase(), selected.isNotEmpty() && selected.all { id -> inbounds.firstOrNull { it.id == id }?.type == type }) { selected = inbounds.filter { it.type == type }.map { it.id }.toSet() } }
+                        SuiChip("Все", selected.size == inbounds.size) { selected = inbounds.map { it.id }.toSet() }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    inbounds.forEach { inb ->
+                        val checked = selected.contains(inb.id)
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (checked) Ab.accent.copy(alpha = 0.12f) else Ab.bg.copy(alpha = 0.45f)).clickable(enabled = !busy) { selected = if (checked) selected - inb.id else selected + inb.id }.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = { on -> if (!busy) selected = if (on) selected + inb.id else selected - inb.id }, enabled = !busy)
+                            Column(Modifier.weight(1f).padding(start = 3.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Pill(inb.type.uppercase(), Ab.violet); Spacer(Modifier.width(6.dp)); Text(inb.tag, color = Ab.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }; Text(":" + inb.listenPort + " · TLS #" + inb.tlsId + " · клиентов " + inb.usersCount, color = Ab.muted, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+                err?.let { Spacer(Modifier.height(6.dp)); Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }
+                Spacer(Modifier.height(12.dp)); PrimaryButton(if (busy) "Применяем…" else "Применить выбор (" + selected.size + ")", icon = Icons.Rounded.CheckCircle, modifier = Modifier.fillMaxWidth(), enabled = !busy, loading = busy, onClick = { scope.launch { busy = true; err = null; val ok = state.updateSuiClientConfigs(client.id, selected.sorted().toList()); if (ok) onClose() else err = "Не удалось сохранить выбранные конфиги"; busy = false } })
+                Spacer(Modifier.height(7.dp)); SecondaryButton(if (confirmClear) "Нажми ещё раз — удалить все" else "Удалить все текущие конфиги", icon = Icons.Rounded.DeleteForever, modifier = Modifier.fillMaxWidth(), enabled = !busy && client.inbounds.isNotEmpty(), color = Ab.red, onClick = { if (!confirmClear) { confirmClear = true } else { confirmClear = false; scope.launch { busy = true; err = null; val ok = state.updateSuiClientConfigs(client.id, emptyList()); if (ok) onClose() else err = "Не удалось удалить конфиги"; busy = false } } })
+                Spacer(Modifier.height(6.dp)); Text("Пустой выбор удалит все конфиги. Изменения сразу отправляются в S-UI и применяются к клиенту.", color = Ab.dim, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp)); Text("Закрыть", color = Ab.muted, modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { onClose() }.padding(10.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

@@ -55,6 +55,7 @@ fun AdminRoot(state: AppState) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
         Spacer(Modifier.height(4.dp)); Text("Пользователи, ключи, приглашения и живое состояние S-UI.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp)); SecondaryButton(if (state.suiPanelLoading) "Открываем S-UI панель…" else "Открыть S-UI панель", icon = Icons.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(), enabled = !state.suiPanelLoading, onClick = { scope.launch { state.openSuiPanel() } })
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) { AdminSection.entries.forEachIndexed { i, s -> AdminChip(s.label, section == i) { section = i } } }
         Spacer(Modifier.height(16.dp))
         state.adminError?.let { ErrorBox(it) { scope.launch { state.loadAdmin(); state.loadAdminLive() } }; Spacer(Modifier.height(12.dp)) }

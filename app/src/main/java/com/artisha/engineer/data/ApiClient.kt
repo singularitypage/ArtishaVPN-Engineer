@@ -4,6 +4,7 @@ import android.content.Context
 import com.artisha.engineer.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
@@ -154,6 +155,8 @@ class ApiClient(context: Context) {
     suspend fun adminOverview(): AdminOverview = AdminOverview.fromJson(getJson("/api/admin/overview"))
     suspend fun adminLive(): AdminLive = AdminLive.fromJson(getJson("/api/admin/live"))
     suspend fun adminSuiSnapshot(): SuiSnapshot = SuiSnapshot.fromJson(getJson("/api/admin/sui/snapshot"))
+    suspend fun adminSuiConfigs(id: Long, inboundIDs: List<Long>): JSONObject = postJson("/api/admin/sui/clients/" + id + "/configs", JSONObject().put("inbound_ids", JSONArray(inboundIDs)))
+    suspend fun adminSuiAccess(): SuiPanelAccess = SuiPanelAccess.fromJson(getJson("/api/admin/sui/access"))
     suspend fun adminPost(path: String, body: JSONObject = JSONObject()): JSONObject = postJson(path, body)
     suspend fun adminDelete(path: String): JSONObject = deleteJson(path)
 }

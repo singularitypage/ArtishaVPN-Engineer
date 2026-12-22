@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                     }
                     deepLink.value = null
                 }
-                Root(state)
+                if (state.suiPanelOpen && state.suiPanelAccess != null) SuiPanelScreen(state) else Root(state)
                 if (state.updatesOpen) UpdateDialog(state)
                 if (state.accessRequestNotification != null) AccessRequestDialog(state)
             }

@@ -19,4 +19,8 @@ class NotificationModelsTest {
         val u = UserDto.fromJson(JSONObject("""{"id":9,"email":"x@example.test","access_state":"rejected","rejected":true,"rejection_reason":"тест","status":"pending"}"""))
         assertEquals("rejected", u.accessState); assertTrue(u.rejected); assertEquals("тест", u.rejectionReason)
     }
+    @Test fun suiSnapshotParsesInbounds() {
+        val snap = SuiSnapshot.fromJson(JSONObject("""{"total":1,"clients":[{"id":9001,"name":"c","inbounds":[2,4]}],"inbounds":[{"id":4,"type":"vless","tag":"Протокол VLESS 1","listen":"::","listen_port":9443,"tls_id":1,"users_count":2}],"sync":{"at":1,"ok":true}}"""))
+        assertEquals(listOf(2L, 4L), snap.clients[0].inbounds); assertEquals(1, snap.inbounds.size); assertEquals("vless", snap.inbounds[0].type); assertEquals(9443L, snap.inbounds[0].listenPort)
+    }
 }

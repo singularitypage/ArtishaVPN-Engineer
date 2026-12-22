@@ -17,6 +17,7 @@ import com.artisha.engineer.data.AuthMethods
 import com.artisha.engineer.data.MePayload
 import com.artisha.engineer.data.MonitorPayload
 import com.artisha.engineer.data.ServiceStatus
+import com.artisha.engineer.data.SuiPanelAccess
 import com.artisha.engineer.data.SuiSnapshot
 import com.artisha.engineer.data.UnauthorizedException
 import com.artisha.engineer.ota.AppUpdater
@@ -43,6 +44,9 @@ class AppState(val context: Context) {
     var adminError by mutableStateOf<String?>(null)
     var adminSui by mutableStateOf<SuiSnapshot?>(null)
     var adminSuiError by mutableStateOf<String?>(null)
+    var suiPanelOpen by mutableStateOf(false)
+    var suiPanelAccess by mutableStateOf<SuiPanelAccess?>(null)
+    var suiPanelLoading by mutableStateOf(false)
     var notifications by mutableStateOf<List<AppNotification>>(emptyList())
     var notificationUnread by mutableStateOf(0)
     var accessRequestNotification by mutableStateOf<AppNotification?>(null)
@@ -114,6 +118,27 @@ class AppState(val context: Context) {
     fun openUrl(url: String) {
         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (t: Throwable) { toast("Не удалось открыть ссылку") }
+    }
+
+
+    suspend fun openSuiPanel() {
+        if (previewNoNetwork) return
+        suiPanelLoading = true
+        try {
+            val access = api.adminSuiAccess()
+            if (access.url.isBlank() || access.cookieValue.isBlank()) { toast("S-UI не выдала сессию панели"); return }
+            suiPanelAccess = access; suiPanelOpen = true
+        } catch (t: Throwable) { toast(msg(t)) }
+        finally { suiPanelLoading = false }
+    }
+    fun closeSuiPanel() { suiPanelOpen = false }
+    suspend fun updateSuiClientConfigs(id: Long, inboundIDs: List<Long>): Boolean {
+        return try {
+            api.adminSuiConfigs(id, inboundIDs)
+            loadAdminSui()
+            toast(if (inboundIDs.isEmpty()) "Все конфиги клиента удалены" else "Конфиги клиента обновлены: " + inboundIDs.size)
+            true
+        } catch (t: Throwable) { toast(msg(t)); false }
     }
 
     suspend fun loadAdmin() {

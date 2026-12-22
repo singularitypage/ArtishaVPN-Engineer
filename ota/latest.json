@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.2.0",
-  "versionCode": 3,
-  "publishedAt": "2026-12-22T11:20:30Z",
-  "notes": "• Push-уведомления Artisha Engineer: новые заявки, одобрение, отказ, выдача кода, лимиты, перевыпуск ключа, приостановка, восстановление, роли и важные объявления.\n• Большое окно новой заявки с кнопками «Одобрить без кода», «Одобрить и выдать код» и «Отклонить заявку».\n• Фоновая служба уведомлений с системными push и обновлением каждую секунду; вкладка «Уведомления» с бейджем.\n• Сайт v2.3.0: центр уведомлений, браузерные уведомления, окно заявки, кнопка одобрения без кода и автоопрос статуса анкеты каждую секунду.",
+  "versionName": "1.3.0",
+  "versionCode": 4,
+  "publishedAt": "2026-12-22T11:54:06Z",
+  "notes": "• Новый значок приложения: фирменная «A» с гаечным ключом в янтарном бейдже (adaptive, monochrome и все legacy-плотности).\n• S-UI: у клиента можно удалить все конфиги и создать новые из выбранных inbound-конфигов с нужным протоколом (VLESS/Trojan/Hysteria2/TUIC); быстрый выбор протокола.\n• Кнопка «Открыть S-UI панель» в админке Engineer и сайта: автоматический вход в полную S-UI без ручного логина; в приложении панель открывается внутри WebView.\n• Сайт v2.4.0 и backend: inbounds в снимке S-UI, API смены конфигов, авто-сессия S-UI.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.2.0/ArtishaVPN-Engineer-1.2.0.apk",
-      "sha256": "9630270894fec89f79e82d6eaf8cdb52fb361753b64d4806d78716f2dee310b4",
-      "sizeBytes": 1674828
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.3.0/ArtishaVPN-Engineer-1.3.0.apk",
+      "sha256": "f09c9748fc4787a3ca30599fe251988e599af4c221b5d8976b917a8c9dd0a30c",
+      "sizeBytes": 1746800
     }
   }
 }
