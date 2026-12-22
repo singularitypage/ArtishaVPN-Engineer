@@ -85,4 +85,4 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 APK SHA-256: `dfb26d312a50432b50b1551c9f8148967f58a3e226b1c3b044c56a097fc5b3ff` · 1 657 564 байт.
 
-Скриншоты: [docs/screenshots](docs/screenshots).
+Скриншоты: [docs/screenshots](docs/screenshots) · сайт: docs/screenshots/10-website-sui-console.png.
