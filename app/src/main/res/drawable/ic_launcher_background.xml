@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Artisha Connect acrylic navy tile, matching the website A-sign. -->
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:type="linear">
+                <item android:offset="0" android:color="#FF0B335F" />
+                <item android:offset="0.45" android:color="#FF072C5B" />
+                <item android:offset="1" android:color="#FF051D43" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="14"
+                android:centerY="5"
+                android:gradientRadius="92"
+                android:type="radial">
+                <item android:offset="0" android:color="#2E9DD9FF" />
+                <item android:offset="0.5" android:color="#129DD9FF" />
+                <item android:offset="1" android:color="#009DD9FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

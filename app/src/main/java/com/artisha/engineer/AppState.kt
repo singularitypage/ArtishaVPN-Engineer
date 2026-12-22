@@ -1,0 +1,131 @@
+package com.artisha.engineer
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.artisha.engineer.data.AdminLive
+import com.artisha.engineer.data.AdminOverview
+import com.artisha.engineer.data.AndroidLatest
+import com.artisha.engineer.data.ApiClient
+import com.artisha.engineer.data.ApiException
+import com.artisha.engineer.data.AuthMethods
+import com.artisha.engineer.data.MePayload
+import com.artisha.engineer.data.MonitorPayload
+import com.artisha.engineer.data.ServiceStatus
+import com.artisha.engineer.data.UnauthorizedException
+import com.artisha.engineer.ota.AppUpdater
+import java.net.URLEncoder
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+
+class AppState(val context: Context) {
+    val api = ApiClient(context)
+    var booting by mutableStateOf(true)
+    var bootError by mutableStateOf<String?>(null)
+    var me by mutableStateOf<MePayload?>(null)
+    var authNotice by mutableStateOf<String?>(null)
+    var status by mutableStateOf<ServiceStatus?>(null)
+    var monitor by mutableStateOf<MonitorPayload?>(null)
+    var authMethods by mutableStateOf<AuthMethods?>(null)
+    var androidLatest by mutableStateOf<AndroidLatest?>(null)
+    var lastError by mutableStateOf<String?>(null)
+    var adminOverview by mutableStateOf<AdminOverview?>(null)
+    var adminLive by mutableStateOf<AdminLive?>(null)
+    var adminLoading by mutableStateOf(false)
+    var adminError by mutableStateOf<String?>(null)
+    var previewNoNetwork by mutableStateOf(false)
+    var googleWebOpen by mutableStateOf(false)
+    var googleWebInvite by mutableStateOf("")
+    var updatesOpen by mutableStateOf(false)
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var initialized = false
+
+    fun toast(message: String) { Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show() }
+    private fun msg(t: Throwable): String = when (t) { is ApiException -> t.message; else -> t.message ?: "Проверь соединение и попробуй ещё раз." }
+
+    fun bootstrap(scope: kotlinx.coroutines.CoroutineScope) {
+        if (initialized || previewNoNetwork) return; initialized = true
+        try { AppUpdater.get(context).autoCheckOnLaunch() } catch (_: Throwable) {}
+        scope.launch {
+            try { me = api.getMe() } catch (_: UnauthorizedException) { me = null } catch (t: Throwable) { bootError = msg(t) }
+            try { status = api.getStatus() } catch (_: Throwable) {}
+            try { monitor = api.getMonitor() } catch (_: Throwable) {}
+            try { authMethods = api.getAuthMethods() } catch (_: Throwable) {}
+            try { androidLatest = api.getAndroidLatest() } catch (_: Throwable) {}
+            booting = false
+        }
+    }
+
+    suspend fun reloadMe(): Boolean {
+        if (previewNoNetwork) return true
+        return try { me = api.getMe(); lastError = null; true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { lastError = msg(t); false }
+    }
+
+    suspend fun refreshMonitorOnly() { if (previewNoNetwork) return; try { monitor = api.getMonitor(); status = api.getStatus() } catch (_: Throwable) {} }
+
+    suspend fun reloadPublic() {
+        if (previewNoNetwork) return
+        try { status = api.getStatus() } catch (_: Throwable) {}
+        try { monitor = api.getMonitor() } catch (_: Throwable) {}
+        try { authMethods = api.getAuthMethods() } catch (_: Throwable) {}
+        try { androidLatest = api.getAndroidLatest() } catch (_: Throwable) {}
+    }
+
+    suspend fun exchangeTicket(ticket: String): Boolean {
+        return try { api.exchangeTicket(ticket); authNotice = null; reloadMe() }
+        catch (t: Throwable) { authNotice = msg(t); false }
+    }
+
+    fun startGoogleAuth(invite: String = "") {
+        if (!api.mobileAuthSupported) { googleWebInvite = invite; googleWebOpen = true; return }
+        var u = BuildConfig.SITE_URL.trimEnd('/') + "/auth/google?mobile=1"
+        if (invite.isNotBlank()) u += "&invite=" + URLEncoder.encode(invite.trim(), "UTF-8")
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (t: Throwable) { toast("Не удалось открыть браузер") }
+    }
+
+    fun acceptWebCookie(header: String?) {
+        googleWebOpen = false
+        if (header.isNullOrBlank() || !header.contains("artishavpn_session=")) { authNotice = "Не удалось получить сессию после входа."; return }
+        api.importCookieHeader(header); api.csrf = ""
+        appScope.launch { if (reloadMe()) { toast("Вход выполнен"); authNotice = null } else authNotice = lastError ?: "Сессия не подтверждена. Попробуй ещё раз." }
+    }
+
+    fun cancelGoogleWeb() { googleWebOpen = false }
+
+    fun openUrl(url: String) {
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (t: Throwable) { toast("Не удалось открыть ссылку") }
+    }
+
+    suspend fun loadAdmin() {
+        if (previewNoNetwork) return
+        adminLoading = true; adminError = null
+        try { adminOverview = api.adminOverview(); adminError = null }
+        catch (t: Throwable) { adminError = msg(t) }
+        finally { adminLoading = false }
+    }
+    suspend fun loadAdminLive() {
+        if (previewNoNetwork) return
+        try { adminLive = api.adminLive(); adminError = null }
+        catch (t: Throwable) { adminError = msg(t) }
+    }
+    suspend fun adminCall(block: suspend () -> Unit): Boolean {
+        return try { block(); lastError = null; true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { toast(msg(t)); lastError = msg(t); false }
+    }
+    suspend fun logout() {
+        try { api.logout() } catch (_: Throwable) {}
+        me = null; adminOverview = null; adminLive = null; authNotice = null
+    }
+}

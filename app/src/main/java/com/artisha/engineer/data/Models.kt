@@ -1,0 +1,154 @@
+package com.artisha.engineer.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+fun JSONObject.s(key: String): String = if (isNull(key)) "" else optString(key, "")
+fun JSONObject.longOrNull(key: String): Long? = if (isNull(key)) null else optLong(key, 0L)
+fun JSONObject.intOrNull(key: String): Int? = if (isNull(key)) null else optInt(key, 0)
+fun JSONObject.doubleOrNull(key: String): Double? = if (isNull(key)) null else optDouble(key, 0.0)
+fun JSONObject.bool(key: String): Boolean = !isNull(key) && optBoolean(key, false)
+
+data class UserDto(
+    val id: Long, val email: String, val name: String, val realName: String,
+    val role: String, val status: String, val profileCompleted: Boolean,
+    val avatarUrl: String, val accessState: String, val accessCodeIssued: Boolean,
+    val planDays: Long, val planGb: Long, val planExpiresAt: Long?,
+    val telegramId: Long?, val telegramUsername: String?, val createdAt: Long,
+    val lastLoginAt: Long?, val keyCreatedAt: Long?, val accessCodeExpiresAt: Long?,
+    val suiClientId: Long?,
+) {
+    val isAdmin: Boolean get() = role == "admin"
+    val displayName: String get() = if (name.isNotBlank()) name else realName.ifBlank { email }
+    companion object {
+        fun fromJson(o: JSONObject): UserDto = UserDto(
+            id = o.optLong("id"), email = o.s("email"), name = o.s("name"), realName = o.s("real_name"),
+            role = o.s("role").ifBlank { "user" }, status = o.s("status").ifBlank { "pending" },
+            profileCompleted = o.bool("profile_completed"), avatarUrl = o.s("avatar_url"),
+            accessState = o.s("access_state"), accessCodeIssued = o.bool("access_code_issued"),
+            planDays = o.optLong("plan_days"), planGb = o.optLong("plan_gb"),
+            planExpiresAt = o.longOrNull("plan_expires_at"), telegramId = o.longOrNull("telegram_id"),
+            telegramUsername = o.longOrNull("telegram_id")?.let { o.s("telegram_username").ifBlank { null } },
+            createdAt = o.optLong("created_at"), lastLoginAt = o.longOrNull("last_login_at"),
+            keyCreatedAt = o.longOrNull("key_created_at"), accessCodeExpiresAt = o.longOrNull("access_code_expires_at"),
+            suiClientId = o.longOrNull("sui_client_id"),
+        )
+    }
+}
+
+data class KeyLink(val scheme: String, val remark: String, val uri: String)
+data class KeyInfo(
+    val id: Long, val name: String, val used: Long, val volume: Long, val expiry: Long,
+    val enable: Boolean, val subscriptionUrl: String, val links: List<KeyLink>,
+    val daysLeft: Long?, val expired: Boolean, val percent: Double,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): KeyInfo {
+            val list = mutableListOf<KeyLink>()
+            o.optJSONArray("links")?.let { arr -> for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { x ->
+                list.add(KeyLink(x.s("scheme"), x.s("remark"), x.s("uri")))
+            } }
+            return KeyInfo(
+                id = o.optLong("id"), name = o.s("name"), used = o.optLong("used"), volume = o.optLong("volume"),
+                expiry = o.optLong("expiry"), enable = o.bool("enable"), subscriptionUrl = o.s("subscription_url"),
+                links = list, daysLeft = o.longOrNull("days_left"), expired = o.bool("expired"),
+                percent = o.doubleOrNull("percent") ?: 0.0,
+            )
+        }
+    }
+}
+
+data class PlanLimits(val planGb: Long, val planDays: Long)
+data class MePayload(
+    val user: UserDto, val key: KeyInfo?, val keyError: String?, val accessState: String,
+    val nodeOnline: Boolean, val limits: PlanLimits, val oauthConfigured: Boolean, val csrf: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject, csrfFallback: String = ""): MePayload = MePayload(
+            user = UserDto.fromJson(o.getJSONObject("user")),
+            key = o.optJSONObject("key")?.let { KeyInfo.fromJson(it) },
+            keyError = if (o.isNull("key_error")) null else o.optString("key_error").ifBlank { null },
+            accessState = o.s("access_state"), nodeOnline = o.optJSONObject("node")?.bool("online") ?: false,
+            limits = o.optJSONObject("limits")?.let { PlanLimits(it.optLong("plan_gb"), it.optLong("plan_days")) } ?: PlanLimits(0, 0),
+            oauthConfigured = o.bool("oauth_configured"),
+            csrf = o.optString("csrf", csrfFallback),
+        )
+    }
+}
+
+data class Maintenance(val enabled: Boolean, val message: String, val updatedAt: Long = 0, val updatedBy: Long? = null) {
+    companion object { fun fromJson(o: JSONObject): Maintenance = Maintenance(o.bool("enabled"), o.s("message"), o.optLong("updated_at"), o.longOrNull("updated_by")) }
+}
+
+data class MonitorSample(val t: Long, val latencyMs: Double, val online: Boolean)
+data class MonitorMetrics(
+    val online: Boolean, val status: String, val tcp: Map<String, Boolean>,
+    val availabilityPercent: Double?, val checkedAt: Long, val coreLatencyMs: Double?,
+    val history: List<MonitorSample>, val sampleCount: Long, val observationHours: Double,
+    val intervalSeconds: Long,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): MonitorMetrics {
+            val tcp = linkedMapOf<String, Boolean>()
+            o.optJSONObject("tcp")?.let { t -> for (k in t.keys()) tcp[k] = t.bool(k) }
+            val hist = mutableListOf<MonitorSample>()
+            o.optJSONArray("history")?.let { arr -> for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { h ->
+                hist.add(MonitorSample(h.optLong("t"), h.optDouble("latency_ms", 0.0), h.bool("online")))
+            } }
+            return MonitorMetrics(o.bool("online"), o.s("status"), tcp, o.doubleOrNull("availability_percent"),
+                o.optLong("checked_at"), o.doubleOrNull("core_latency_ms"), hist, o.optLong("sample_count"),
+                o.optDouble("observation_hours", 24.0), o.optLong("interval_seconds"))
+        }
+    }
+}
+data class MonitorPayload(val metrics: MonitorMetrics, val maintenance: Maintenance)
+data class ServiceStatus(val version: String, val nodeOnline: Boolean, val nodeStatus: String, val coreLatencyMs: Double?, val protocols: Int, val countries: Int)
+data class AuthMethods(val google: Boolean, val telegram: Boolean, val telegramUsername: String, val version: String)
+data class AndroidApk(val name: String, val versionName: String, val sizeBytes: Long, val url: String)
+data class AndroidLatest(val ok: Boolean, val versionName: String, val versionCode: Int, val downloadUrl: String, val releaseUrl: String, val publishedAt: String, val sizeBytes: Long)
+
+data class AuditEntry(val at: Long, val actorId: Long?, val action: String, val target: String, val details: String)
+data class Invitation(
+    val id: Long, val code: String, val email: String, val note: String, val url: String,
+    val uses: Long, val maxUses: Long, val createdAt: Long, val expiresAt: Long?,
+    val planDays: Long, val planGb: Long, val state: String, val revokedAt: Long?,
+) {
+    companion object { fun fromJson(o: JSONObject): Invitation = Invitation(o.optLong("id"), o.s("code"), o.s("email"), o.s("note"), o.s("url"), o.optLong("uses"), o.optLong("max_uses"), o.optLong("created_at"), o.longOrNull("expires_at"), o.optLong("plan_days"), o.optLong("plan_gb"), o.s("state"), o.longOrNull("revoked_at")) }
+}
+data class AdminCounts(val total: Int, val active: Int, val pending: Int, val suspended: Int, val keys: Int, val invitesActive: Int)
+data class AdminUser(
+    val base: UserDto, val isOwner: Boolean, val isSelf: Boolean, val ownerAppointed: Boolean,
+    val canDemote: Boolean, val live: Boolean, val used: Long, val expiry: Long, val volume: Long,
+) {
+    val id: Long get() = base.id
+    companion object { fun fromJson(o: JSONObject): AdminUser = AdminUser(UserDto.fromJson(o), o.bool("is_owner"), o.bool("is_self"), o.bool("owner_appointed"), o.bool("can_demote"), o.bool("live"), o.optLong("used"), o.optLong("expiry"), o.optLong("volume")) }
+}
+data class AdminOverview(
+    val users: List<AdminUser>, val invitations: List<Invitation>, val counts: AdminCounts,
+    val audit: List<AuditEntry>, val nodeOnline: Boolean, val coreApiOnline: Boolean,
+) {
+    companion object { fun fromJson(o: JSONObject): AdminOverview {
+        val us = mutableListOf<AdminUser>(); o.optJSONArray("users")?.let { a -> for (i in 0 until a.length()) us.add(AdminUser.fromJson(a.getJSONObject(i))) }
+        val iv = mutableListOf<Invitation>(); o.optJSONArray("invitations")?.let { a -> for (i in 0 until a.length()) iv.add(Invitation.fromJson(a.getJSONObject(i))) }
+        val au = mutableListOf<AuditEntry>(); o.optJSONArray("audit")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { x -> au.add(AuditEntry(x.optLong("at"), x.longOrNull("actor_id"), x.s("action"), x.s("target"), x.s("details"))) } }
+        val c = o.optJSONObject("counts")
+        return AdminOverview(us, iv, AdminCounts(c?.optInt("total") ?: 0, c?.optInt("active") ?: 0, c?.optInt("pending") ?: 0, c?.optInt("suspended") ?: 0, c?.optInt("keys") ?: 0, c?.optInt("invites_active") ?: 0), au, o.bool("node_online"), o.bool("core_api_online"))
+    } }
+}
+data class CoreInfo(
+    val state: String, val running: Boolean, val cpuPercent: Double?, val memoryPercent: Double?,
+    val memoryUsed: Long?, val memoryTotal: Long?, val clients: Int?, val inbounds: Int?,
+    val threads: Int?, val uptimeS: Long?, val latencyMs: Double?, val appVersion: String?,
+)
+data class Throughput(val rxBytesPerSecond: Long, val txBytesPerSecond: Long, val rxTotalBytes: Long, val txTotalBytes: Long)
+data class AdminLive(
+    val active: Boolean, val systemd: String, val core: CoreInfo, val throughput: Throughput, val maintenance: Maintenance,
+) {
+    companion object { fun fromJson(o: JSONObject): AdminLive {
+        val sv = o.optJSONObject("service"); val co = o.optJSONObject("core") ?: JSONObject(); val th = o.optJSONObject("throughput") ?: JSONObject()
+        return AdminLive(sv?.bool("active") ?: false, sv?.s("systemd") ?: "unknown",
+            CoreInfo(co.s("state").ifBlank { "unknown" }, co.bool("running"), co.doubleOrNull("cpu_percent"), co.doubleOrNull("memory_percent"), co.longOrNull("memory_used"), co.longOrNull("memory_total"), co.intOrNull("clients"), co.intOrNull("inbounds"), co.intOrNull("threads"), co.longOrNull("uptime_s"), co.doubleOrNull("latency_ms"), co.s("app_version").ifBlank { null }),
+            Throughput(th.optLong("rx_bytes_per_second"), th.optLong("tx_bytes_per_second"), th.optLong("rx_total_bytes"), th.optLong("tx_total_bytes")),
+            Maintenance.fromJson(o.optJSONObject("maintenance") ?: JSONObject()))
+    } }
+}

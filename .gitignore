@@ -1,0 +1,16 @@
+.gradle/
+.gradle-home/
+.kotlin/
+build/
+**/build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+dist/
+*.aab
+*.iml
+.idea/
+captures/
+*.log
+.verify-tools/
