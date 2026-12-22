@@ -1,5 +1,9 @@
 # Changelog
 
+## Backend 2.2.1 — 22.12.2026
+
+- Исправлено создание ключа у новых пользователей: убран ручной Host-заголовок в SuiService, из-за которого Go cookie jar терял s-ui cookie после успешного login (VPN core API did not create a session). Добавлен регрессионный тест.
+
 ## 1.1.0 — 22.12.2026
 
 - S-UI live-консоль в Engineer: снимок клиентов, online, трафик, last_online, IP, лимиты и автосброс.

@@ -40,7 +40,7 @@
   "versionName": "1.1.0",
   "versionCode": 2,
   "publishedAt": "2026-12-22T03:59:06Z",
-  "notes": "• S-UI: живой снимок клиентов — online, трафик up/down, последняя активность, IP, лимит и автосброс.\n• Управление из Engineer: включить/выключить клиента, сбросить трафик, настроить лимит IP и автосброс.\n• Синхронизация S-UI с базой сайта: автоматически и по кнопке; в «Моём ключе» — активность и лимиты.\n• Сайт v2.2.0: новая админ-панель S-UI с поиском, фильтрами и действиями.",
+  "notes": "• S-UI: живой снимок клиентов — online, трафик up/down, последняя активность, IP, лимит и автосброс.\n• Управление из Engineer: включить/выключить клиента, сбросить трафик, настроить лимит IP и автосброс.\n• Синхронизация S-UI с базой сайта: автоматически и по кнопке; в «Моём ключе» — активность и лимиты.\n• Сайт v2.2.1: новая админ-панель S-UI с поиском, фильтрами и действиями.",
   "apks": {
     "universal": {
       "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.1.0/ArtishaVPN-Engineer-1.1.0.apk",
@@ -75,8 +75,8 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 ## Проверка
 
-- Go backend v2.2.0: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
-- ApiClientLiveTest: реальный HTTPS (status 2.2.0, auth methods, Telegram start/status, 401 без сессии).
+- Go backend v2.2.1: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
+- ApiClientLiveTest: реальный HTTPS (status 2.2.1, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
 - OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 2.
