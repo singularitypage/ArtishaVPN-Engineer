@@ -150,6 +150,7 @@ class ApiClient(context: Context) {
 
     suspend fun adminOverview(): AdminOverview = AdminOverview.fromJson(getJson("/api/admin/overview"))
     suspend fun adminLive(): AdminLive = AdminLive.fromJson(getJson("/api/admin/live"))
+    suspend fun adminSuiSnapshot(): SuiSnapshot = SuiSnapshot.fromJson(getJson("/api/admin/sui/snapshot"))
     suspend fun adminPost(path: String, body: JSONObject = JSONObject()): JSONObject = postJson(path, body)
     suspend fun adminDelete(path: String): JSONObject = deleteJson(path)
 }

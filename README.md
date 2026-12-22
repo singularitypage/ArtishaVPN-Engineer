@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.0.0 (versionCode 1)
+- **Версия:** 1.1.0 (versionCode 2)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -21,6 +21,15 @@
 - Панель разработчика: сводка, пользователи (код, лимиты, роли, пауза, удаление, перевыпуск, ручное создание), приглашения, аудит, live-мониторинг S-UI и управление ядром, «Важный баннер».
 - **OTA-обновления:** автопроверка при старте, ручная проверка, прогресс загрузки, проверка целостности и подписи, системный установщик Android.
 
+## S-UI синхронизация (v1.1.0)
+
+- Экран админ-панели **S-UI** в Engineer и новая панель на сайте: живой снимок api/load — online, enabled/disabled, истёкшие, привязанные к сайту клиенты, трафик up/down, last_online, last_ip_count, лимит IP, автосброс, группа/описание.
+- Поиск, фильтры (online / enabled / disabled / expired / linked / unlinked) и сортировка (трафик / имя / активность / ID).
+- Действия над клиентом S-UI из обеих панелей: включить/выключить, сбросить трафик, изменить лимит IP и период автосброса. Все действия идут в аудит.
+- Кнопка **«Синхронизировать с сайтом»** переносит volume/expiry из S-UI в поля plan_gb/plan_days/plan_expires_at пользователей; фоновая синхронизация — каждые 120 секунд. Результат: last sync, changed, total, online.
+- Новые API: GET /api/admin/sui/snapshot, POST /api/admin/sui/sync, POST /api/admin/sui/clients/{id}/enable|reset-traffic|policy; /api/me key теперь отдаёт last_online, last_ip_count, limit_ip, ip_limit_mode, auto_reset, reset_days, next_reset.
+- На сайте в профиле пользователя появилась строка S-UI активность / IP сейчас / лимит / автосброс.
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -28,15 +37,15 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.0.0",
-  "versionCode": 1,
-  "publishedAt": "2026-12-22T02:35:03Z",
-  "notes": "Что нового…",
+  "versionName": "1.1.0",
+  "versionCode": 2,
+  "publishedAt": "2026-12-22T03:59:06Z",
+  "notes": "• S-UI: живой снимок клиентов — online, трафик up/down, последняя активность, IP, лимит и автосброс.\n• Управление из Engineer: включить/выключить клиента, сбросить трафик, настроить лимит IP и автосброс.\n• Синхронизация S-UI с базой сайта: автоматически и по кнопке; в «Моём ключе» — активность и лимиты.\n• Сайт v2.2.0: новая админ-панель S-UI с поиском, фильтрами и действиями.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.0.0/ArtishaVPN-Engineer-1.0.0.apk",
-      "sha256": "32873d3749edde6c5a3bbdae8b8e805e98c99e5a8c3168cdf4b01eed2dda05c3",
-      "sizeBytes": 1641180
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.1.0/ArtishaVPN-Engineer-1.1.0.apk",
+      "sha256": "dfb26d312a50432b50b1551c9f8148967f58a3e226b1c3b044c56a097fc5b3ff",
+      "sizeBytes": 1657564
     }
   }
 }
@@ -62,18 +71,18 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.0.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.0.0.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.1.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.1.0.apk` (dist/ в .gitignore).
 
 ## Проверка
 
-- Go backend v2.1.0: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
-- ApiClientLiveTest: реальный HTTPS (status 2.1.0, auth methods, Telegram start/status, 401 без сессии).
+- Go backend v2.2.0: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
+- ApiClientLiveTest: реальный HTTPS (status 2.2.0, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 1.
-- CabinetScreensScreenshotTest: 8 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 2.
+- CabinetScreensScreenshotTest + AdminSuiScreenshotTest: 9 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
-APK SHA-256: `32873d3749edde6c5a3bbdae8b8e805e98c99e5a8c3168cdf4b01eed2dda05c3` · 1 641 180 байт.
+APK SHA-256: `dfb26d312a50432b50b1551c9f8148967f58a3e226b1c3b044c56a097fc5b3ff` · 1 657 564 байт.
 
 Скриншоты: [docs/screenshots](docs/screenshots).

@@ -16,6 +16,7 @@ import com.artisha.engineer.data.AuthMethods
 import com.artisha.engineer.data.MePayload
 import com.artisha.engineer.data.MonitorPayload
 import com.artisha.engineer.data.ServiceStatus
+import com.artisha.engineer.data.SuiSnapshot
 import com.artisha.engineer.data.UnauthorizedException
 import com.artisha.engineer.ota.AppUpdater
 import java.net.URLEncoder
@@ -39,6 +40,8 @@ class AppState(val context: Context) {
     var adminLive by mutableStateOf<AdminLive?>(null)
     var adminLoading by mutableStateOf(false)
     var adminError by mutableStateOf<String?>(null)
+    var adminSui by mutableStateOf<SuiSnapshot?>(null)
+    var adminSuiError by mutableStateOf<String?>(null)
     var previewNoNetwork by mutableStateOf(false)
     var googleWebOpen by mutableStateOf(false)
     var googleWebInvite by mutableStateOf("")
@@ -118,6 +121,11 @@ class AppState(val context: Context) {
         if (previewNoNetwork) return
         try { adminLive = api.adminLive(); adminError = null }
         catch (t: Throwable) { adminError = msg(t) }
+    }
+    suspend fun loadAdminSui() {
+        if (previewNoNetwork) return
+        try { adminSui = api.adminSuiSnapshot(); adminSuiError = null }
+        catch (t: Throwable) { adminSuiError = msg(t) }
     }
     suspend fun adminCall(block: suspend () -> Unit): Boolean {
         return try { block(); lastError = null; true }

@@ -42,16 +42,17 @@ import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.ceil
 
-private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Banner("Баннер", Icons.Rounded.NotificationsActive) }
+private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Sui("S-UI", Icons.Rounded.Dns), Banner("Баннер", Icons.Rounded.NotificationsActive) }
 
 @Composable
 fun AdminRoot(state: AppState) {
     val scope = rememberCoroutineScope()
     var section by rememberSaveable { mutableIntStateOf(0) }
     var lastRefresh by remember { mutableStateOf(0L) }
-    LaunchedEffect(Unit) { state.loadAdmin(); state.loadAdminLive(); lastRefresh = System.currentTimeMillis() }
+    LaunchedEffect(Unit) { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); lastRefresh = System.currentTimeMillis() }
+    LaunchedEffect(section) { if (AdminSection.entries[section] == AdminSection.Sui) state.loadAdminSui() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
         Spacer(Modifier.height(4.dp)); Text("Пользователи, ключи, приглашения и живое состояние S-UI.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) { AdminSection.entries.forEachIndexed { i, s -> AdminChip(s.label, section == i) { section = i } } }
@@ -62,6 +63,7 @@ fun AdminRoot(state: AppState) {
             AdminSection.Users -> AdminUsersSection(state, scope)
             AdminSection.Invites -> AdminInvitesSection(state, scope)
             AdminSection.Live -> AdminLiveSection(state, scope)
+            AdminSection.Sui -> AdminSuiSection(state, scope)
             AdminSection.Banner -> AdminBannerSection(state, scope)
         }
         Spacer(Modifier.height(30.dp))

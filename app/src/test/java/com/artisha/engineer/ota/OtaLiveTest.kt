@@ -21,14 +21,14 @@ class OtaLiveTest {
         older.checkForUpdates()
         val found = withTimeout(45_000) { older.state.first { it.phase == OtaPhase.AVAILABLE || it.phase == OtaPhase.UP_TO_DATE || it.phase == OtaPhase.ERROR } }
         assertEquals("could not fetch live manifest: " + found.error, OtaPhase.AVAILABLE, found.phase)
-        assertEquals("1.0.0", found.manifest?.versionName)
+        assertEquals("1.1.0", found.manifest?.versionName)
         val apk = found.manifest?.apk
         assertTrue(apk?.url?.startsWith("https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/") == true)
         assertEquals(64, apk?.sha256?.length)
-        val current = AppUpdater.forTest(ctx, 1)
+        val current = AppUpdater.forTest(ctx, 2)
         current.checkForUpdates()
         val upToDate = withTimeout(45_000) { current.state.first { it.phase == OtaPhase.UP_TO_DATE || it.phase == OtaPhase.ERROR } }
         assertEquals(upToDate.error, OtaPhase.UP_TO_DATE, upToDate.phase)
-        assertEquals("1.0.0", upToDate.manifest?.versionName)
+        assertEquals("1.1.0", upToDate.manifest?.versionName)
     }
 }

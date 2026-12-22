@@ -41,6 +41,10 @@ data class KeyInfo(
     val id: Long, val name: String, val used: Long, val volume: Long, val expiry: Long,
     val enable: Boolean, val subscriptionUrl: String, val links: List<KeyLink>,
     val daysLeft: Long?, val expired: Boolean, val percent: Double,
+    val lastOnline: Long = 0, val lastIpCount: Long = 0, val limitIp: Long = 0,
+    val ipLimitMode: String = "", val autoReset: Boolean = false, val resetDays: Long = 0,
+    val nextReset: Long = 0, val totalUp: Long = 0, val totalDown: Long = 0,
+    val group: String = "", val desc: String = "",
 ) {
     companion object {
         fun fromJson(o: JSONObject): KeyInfo {
@@ -53,6 +57,11 @@ data class KeyInfo(
                 expiry = o.optLong("expiry"), enable = o.bool("enable"), subscriptionUrl = o.s("subscription_url"),
                 links = list, daysLeft = o.longOrNull("days_left"), expired = o.bool("expired"),
                 percent = o.doubleOrNull("percent") ?: 0.0,
+                lastOnline = o.optLong("last_online"), lastIpCount = o.optLong("last_ip_count"),
+                limitIp = o.optLong("limit_ip"), ipLimitMode = o.s("ip_limit_mode").ifBlank { "monitor" },
+                autoReset = o.bool("auto_reset"), resetDays = o.optLong("reset_days"),
+                nextReset = o.optLong("next_reset"), totalUp = o.optLong("total_up"), totalDown = o.optLong("total_down"),
+                group = o.s("group"), desc = o.s("desc"),
             )
         }
     }
@@ -150,5 +159,39 @@ data class AdminLive(
             CoreInfo(co.s("state").ifBlank { "unknown" }, co.bool("running"), co.doubleOrNull("cpu_percent"), co.doubleOrNull("memory_percent"), co.longOrNull("memory_used"), co.longOrNull("memory_total"), co.intOrNull("clients"), co.intOrNull("inbounds"), co.intOrNull("threads"), co.longOrNull("uptime_s"), co.doubleOrNull("latency_ms"), co.s("app_version").ifBlank { null }),
             Throughput(th.optLong("rx_bytes_per_second"), th.optLong("tx_bytes_per_second"), th.optLong("rx_total_bytes"), th.optLong("tx_total_bytes")),
             Maintenance.fromJson(o.optJSONObject("maintenance") ?: JSONObject()))
+    } }
+}
+
+
+data class SuiClient(
+    val id: Long, val name: String, val enable: Boolean, val group: String, val desc: String,
+    val volume: Long, val up: Long, val down: Long, val used: Long, val totalUp: Long, val totalDown: Long,
+    val expiry: Long, val lastOnline: Long, val lastIpCount: Long, val limitIp: Long,
+    val ipLimitMode: String, val autoReset: Boolean, val resetDays: Long, val nextReset: Long,
+    val online: Boolean, val linkedUserId: Long?, val linkedEmail: String?, val linkedName: String?,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): SuiClient = SuiClient(
+            id = o.optLong("id"), name = o.s("name"), enable = o.bool("enable"), group = o.s("group"), desc = o.s("desc"),
+            volume = o.optLong("volume"), up = o.optLong("up"), down = o.optLong("down"), used = o.optLong("used"),
+            totalUp = o.optLong("total_up"), totalDown = o.optLong("total_down"), expiry = o.optLong("expiry"),
+            lastOnline = o.optLong("last_online"), lastIpCount = o.optLong("last_ip_count"), limitIp = o.optLong("limit_ip"),
+            ipLimitMode = o.s("ip_limit_mode"), autoReset = o.bool("auto_reset"), resetDays = o.optLong("reset_days"),
+            nextReset = o.optLong("next_reset"), online = o.bool("online"), linkedUserId = o.longOrNull("linked_user_id"),
+            linkedEmail = if (o.isNull("linked_email")) null else o.s("linked_email"),
+            linkedName = if (o.isNull("linked_name")) null else o.s("linked_name"),
+        )
+    }
+}
+data class SuiSyncStatus(val at: Long, val ok: Boolean, val changed: Int, val total: Int, val online: Int, val error: String) {
+    companion object { fun fromJson(o: JSONObject?): SuiSyncStatus = if (o == null) SuiSyncStatus(0,false,0,0,0,"") else SuiSyncStatus(o.optLong("at"), o.bool("ok"), o.optInt("changed"), o.optInt("total"), o.optInt("online"), o.s("error")) }
+}
+data class SuiSnapshot(
+    val at: Long, val total: Int, val online: Int, val enabled: Int, val disabled: Int, val expired: Int, val linked: Int,
+    val usedBytes: Long, val volumeBytes: Long, val enableTraffic: Boolean, val clients: List<SuiClient>, val sync: SuiSyncStatus,
+) {
+    companion object { fun fromJson(o: JSONObject): SuiSnapshot {
+        val clients = mutableListOf<SuiClient>(); o.optJSONArray("clients")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { clients.add(SuiClient.fromJson(it)) } }
+        return SuiSnapshot(o.optLong("at"), o.optInt("total"), o.optInt("online"), o.optInt("enabled"), o.optInt("disabled"), o.optInt("expired"), o.optInt("linked"), o.optLong("used_bytes"), o.optLong("volume_bytes"), o.bool("enable_traffic"), clients, SuiSyncStatus.fromJson(o.optJSONObject("sync")))
     } }
 }
