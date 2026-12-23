@@ -57,7 +57,7 @@
 - Временный APK после передачи в сессию удаляется. `FileProvider` и `update_file_paths.xml` удалены из обновления.
 - `UpdateInstallReceiver` получает статусы сессии и ведёт состояние `INSTALLING → AWAITING_CONFIRMATION → INSTALLED / ERROR`.
 
-## Техподдержка (v1.5.0+, backend v2.5.4)
+## Техподдержка (v1.5.0+, backend v2.5.5)
 
 - В личном кабинете сайта — раздел **«Центр поддержки»**: список своих обращений, форма «Новое обращение» (тема, описание, скриншот PNG/JPG/WebP до 5 МБ), переписка, статусы и точные дата/время каждого сообщения (dd.MM.yyyy, HH:mm:ss).
 - Вверху раздела — плашка: **«Система тикетов поддержки сейчас тестируется. Ответы на обращения не гарантируются.»**
@@ -92,6 +92,15 @@
 - После нашей первой попытки серый флеш всё ещё наблюдался: дополнительно остановлены фоновые опросы при document.hidden, обновления после возврата в вкладку отложены на 300–350 мс (успевает пройти кадр), а у крупных панелей кабинета и админки отключён тяжёлый backdrop-filter blur.
 - 2.5.3: аватарка поддержки, защита от флеша при возврате в браузерную вкладку. 2.5.4: убрана надпись CODE у поля кода в Telegram-входе.
 - Engine 1.6.0 (versionCode 7) содержит обновлённую аватарку поддержки и все сайтовые правки; OTA обновляет 1.5.0 → 1.6.0.
+
+## Умный бот поддержки (сайт v2.5.5)
+
+- Встроенная база знаний support_bot.json: **49 тем**, **395 триггерных фраз** и развёрнутые практические ответы. Внешний AI/API не нужен — бот отвечает мгновенно и не отправляет сообщения пользователей третьим лицам.
+- Алгоритм: нормализация текста (нижний регистр, ё→е, пунктуация), взвешенный подсчёт триггеров — длинные и многословные фразы весят больше одиночных слов. Побеждает лучший по весу intent; общий fallback «не работает» срабатывает только если более конкретная тема не найдена.
+- Если тема не распознана — бот задаёт уточняющий вопрос про устройство/ошибку и предлагает «Позови специалиста». При словах «позови оператора/специалиста», «нужен человек», «вопрос сложный», «не помогло», «не сработало» и других тикет автоматически эскалируется.
+- Покрыты темы: подключение и ошибки, скорость/обрывы, DNS/время, ключ/подписка/QR, перевыпуск, протоколы VLESS Reality/Hysteria2/TUIС/Trojan, Android/Windows/iOS, обновление приложения, вход Google/Telegram, код доступа, анкета/модерация/отказ/приостановка, устройства/IP-лимит, трафик/срок, тариф/оплата, приватность, статус сервера, приглашения, удаление аккаунта, изменение профиля, уведомления, выход, пароль и др.
+- Список вопросов и триггеров для чтения: `docs/SUPPORT_BOT.md`. В админке сайта откройте «Поддержка» → «Что умеет бот: 49 вопросов и их триггерные слова» — там та же база с раскрывающимися ответами.
+- API: GET /api/support/bot/topics (для авторизованного пользователя) возвращает id, title, question, triggers и answer.
 
 ## OTA
 
@@ -140,8 +149,8 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 ## Проверка
 
-- Go backend v2.5.4: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
-- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.4, auth methods, Telegram start/status, 401 без сессии).
+- Go backend v2.5.5: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
+- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.5, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
 - OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 7.
@@ -150,4 +159,4 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 APK SHA-256: 5d318a56a8d65bbb167b311cf479383b37bb66ed71ffe122d2a4d3d702a37630 · 1 848 156 байт.
 
-Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png, 20-admin-panels-collapsed.png, 21-onboarding-consent-checked.png.
+Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png, 20-admin-panels-collapsed.png, 21-onboarding-consent-checked.png, 22-admin-bot-knowledge.png.
