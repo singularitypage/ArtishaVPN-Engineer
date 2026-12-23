@@ -57,7 +57,7 @@
 - Временный APK после передачи в сессию удаляется. `FileProvider` и `update_file_paths.xml` удалены из обновления.
 - `UpdateInstallReceiver` получает статусы сессии и ведёт состояние `INSTALLING → AWAITING_CONFIRMATION → INSTALLED / ERROR`.
 
-## Техподдержка (v1.5.0, backend v2.5.0)
+## Техподдержка (v1.5.0, backend v2.5.1)
 
 - В личном кабинете сайта — раздел **«Центр поддержки»**: список своих обращений, форма «Новое обращение» (тема, описание, скриншот PNG/JPG/WebP до 5 МБ), переписка, статусы и точные дата/время каждого сообщения (dd.MM.yyyy, HH:mm:ss).
 - Вверху раздела — плашка: **«Система тикетов поддержки сейчас тестируется. Ответы на обращения не гарантируются.»**
@@ -69,6 +69,13 @@
 - Автозакрытие: если тикет без ответа/активности **7 дней** (supportAutoCloseSeconds), фоновая задача закрывает его (status=closed, close_reason=auto_7d) и добавляет системное сообщение. Повторная запись в закрытый тикет не принимается — можно создать новое обращение.
 - API: GET/POST /api/support/tickets, GET /api/support/tickets/{id}, POST .../{id}/messages, POST .../{id}/escalate, POST .../{id}/close, GET /api/support/messages/{id}/screenshot; админ: GET /api/admin/support/tickets, GET .../{id}, POST .../{id}/reply|close|reopen.
 - Миграция БД: таблицы support_tickets и support_messages (screenshot BLOB, read_by_user/read_by_admin, escalated_at, closed_at, close_reason). Все запросы проверяют владельца тикета или роль администратора; скриншоты доступны только владельцу и админам.
+
+## Сворачиваемые разделы админ-панели и галочка согласия (сайт v2.5.1)
+
+- В панели разработчика каждый крупный блок получил кнопку **«Свернуть» / «Развернуть»** с анимированным шевроном и `aria-expanded`.
+- Сворачиваются все блоки: «Сводка», Live-мониторинг, S-UI клиенты, «Важный баннер», «Мой доступ», приглашение, журнал событий, пользователи, приглашения и поддержка.
+- Состояние каждого блока сохраняется в localStorage (artisha_admin_collapsed_v1) и переживает перезагрузку страницы. Свёрнутые разделы остаются компактными строками с заголовком и кнопкой «Развернуть».
+- Чекбокс согласия в локальной регистрации теперь кастомный: градиентная галочка при включении, свечение, hover/focus-ring и подсветка всей строки; остаётся нативным `input[type=checkbox]` с required для доступности.
 
 ## OTA
 
@@ -117,8 +124,8 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 ## Проверка
 
-- Go backend v2.5.0: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
-- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.0, auth methods, Telegram start/status, 401 без сессии).
+- Go backend v2.5.1: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
+- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.1, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
 - OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 6.
@@ -127,4 +134,4 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 
 APK SHA-256: 9da8286571bcf7d907c03e4d85d5d3d6d1774cac133b34d7dde8c017f8f3bf86 · 1 762 688 байт.
 
-Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png.
+Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png, 20-admin-panels-collapsed.png, 21-onboarding-consent-checked.png.
