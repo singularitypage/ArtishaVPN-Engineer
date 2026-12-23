@@ -122,7 +122,7 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
 - OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 6.
-- CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest: 10 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
+- CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest + SupportAdminScreenshotTest: 13 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots. SupportModelsTest: 2 теста. Всего 24 теста, 0 ошибок.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
 APK SHA-256: 9da8286571bcf7d907c03e4d85d5d3d6d1774cac133b34d7dde8c017f8f3bf86 · 1 762 688 байт.
