@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.6.0",
-  "versionCode": 7,
-  "publishedAt": "2026-12-23T10:42:09Z",
-  "notes": "• Новая аватарка техподдержки: иллюстрация оператора для ответов специалиста и бота (в Engineer и на сайте).\n• Улучшено переключение вкладок: меньше фоновых перерисовок при возврате в браузерную вкладку, отложенные обновления и стабильная отрисовка без серого мигания.\n• Вход через Telegram на сайте: убрана лишняя надпись CODE над полем кода.",
+  "versionName": "1.7.0",
+  "versionCode": 8,
+  "publishedAt": "2026-12-23T11:16:47Z",
+  "notes": "• Отдельная аватарка бота — робот в наушниках с речевым облачком. У специалистов («Саша»/«Женя») остаётся аватарка оператора.\n• Сайт v2.5.7: та же аватарка бота для ответов бота в поддержке.\n• Без других изменений поведения поддержки.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.6.0/ArtishaVPN-Engineer-1.6.0.apk",
-      "sha256": "5d318a56a8d65bbb167b311cf479383b37bb66ed71ffe122d2a4d3d702a37630",
-      "sizeBytes": 1848156
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.0/ArtishaVPN-Engineer-1.7.0.apk",
+      "sha256": "33f630f888b59323256434e39f10291d379e831886852f648cdaaf98bcdaa584",
+      "sizeBytes": 1898732
     }
   }
 }
