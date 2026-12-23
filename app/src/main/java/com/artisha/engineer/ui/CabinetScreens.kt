@@ -83,6 +83,7 @@ fun MainShell(state: AppState) {
         if (user.isAdmin) add(MainTab("Админ", Icons.Rounded.AdminPanelSettings)); add(MainTab("Уведомления", Icons.Rounded.Notifications)); add(MainTab("Профиль", Icons.Rounded.Person))
     }
     if (tab !in tabs.indices) tab = 0
+    LaunchedEffect(state.adminSupportOpenId) { if (state.adminSupportOpenId != null) { val idx = tabs.indexOfFirst { it.label == "Админ" }; if (idx >= 0) tab = idx } }
     LaunchedEffect(Unit) { state.reloadMe() }
     Scaffold(containerColor = Ab.bg, bottomBar = {
         NavigationBar(containerColor = Ab.surface, tonalElevation = 0.dp) {

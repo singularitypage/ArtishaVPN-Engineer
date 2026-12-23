@@ -157,6 +157,11 @@ class ApiClient(context: Context) {
     suspend fun adminSuiSnapshot(): SuiSnapshot = SuiSnapshot.fromJson(getJson("/api/admin/sui/snapshot"))
     suspend fun adminSuiConfigs(id: Long, inboundIDs: List<Long>): JSONObject = postJson("/api/admin/sui/clients/" + id + "/configs", JSONObject().put("inbound_ids", JSONArray(inboundIDs)))
     suspend fun adminSuiAccess(): SuiPanelAccess = SuiPanelAccess.fromJson(getJson("/api/admin/sui/access"))
+    suspend fun adminSupportTickets(): SupportTicketList = SupportTicketList.fromJson(getJson("/api/admin/support/tickets"))
+    suspend fun adminSupportTicket(id: Long): SupportTicketDetail = SupportTicketDetail.fromJson(getJson("/api/admin/support/tickets/" + id))
+    suspend fun adminSupportReply(id: Long, message: String): SupportTicketDetail = SupportTicketDetail.fromJson(postJson("/api/admin/support/tickets/" + id + "/reply", mapOf("message" to message)))
+    suspend fun adminSupportClose(id: Long): SupportTicketDetail = SupportTicketDetail.fromJson(postJson("/api/admin/support/tickets/" + id + "/close"))
+    suspend fun adminSupportReopen(id: Long): SupportTicketDetail = SupportTicketDetail.fromJson(postJson("/api/admin/support/tickets/" + id + "/reopen"))
     suspend fun adminPost(path: String, body: JSONObject = JSONObject()): JSONObject = postJson(path, body)
     suspend fun adminDelete(path: String): JSONObject = deleteJson(path)
 }

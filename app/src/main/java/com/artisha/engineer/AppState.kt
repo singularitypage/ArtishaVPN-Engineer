@@ -19,6 +19,9 @@ import com.artisha.engineer.data.MonitorPayload
 import com.artisha.engineer.data.ServiceStatus
 import com.artisha.engineer.data.SuiPanelAccess
 import com.artisha.engineer.data.SuiSnapshot
+import com.artisha.engineer.data.SupportTicketDetail
+import com.artisha.engineer.data.SupportTicketList
+import com.artisha.engineer.data.SupportTicketSummary
 import com.artisha.engineer.data.UnauthorizedException
 import com.artisha.engineer.ota.AppUpdater
 import java.net.URLEncoder
@@ -44,6 +47,13 @@ class AppState(val context: Context) {
     var adminError by mutableStateOf<String?>(null)
     var adminSui by mutableStateOf<SuiSnapshot?>(null)
     var adminSuiError by mutableStateOf<String?>(null)
+    var adminSupportTickets by mutableStateOf<List<SupportTicketSummary>>(emptyList())
+    var adminSupportCounts by mutableStateOf(com.artisha.engineer.data.SupportCounts())
+    var adminSupportDetail by mutableStateOf<SupportTicketDetail?>(null)
+    var adminSupportLoading by mutableStateOf(false)
+    var adminSupportSending by mutableStateOf(false)
+    var adminSupportError by mutableStateOf<String?>(null)
+    var adminSupportOpenId by mutableStateOf<Long?>(null)
     var suiPanelOpen by mutableStateOf(false)
     var suiPanelAccess by mutableStateOf<SuiPanelAccess?>(null)
     var suiPanelLoading by mutableStateOf(false)
@@ -158,6 +168,40 @@ class AppState(val context: Context) {
         try { adminSui = api.adminSuiSnapshot(); adminSuiError = null }
         catch (t: Throwable) { adminSuiError = msg(t) }
     }
+    suspend fun loadAdminSupport(quiet: Boolean = false): Boolean {
+        if (previewNoNetwork) return true
+        if (!quiet) adminSupportLoading = true
+        return try { val res = api.adminSupportTickets(); adminSupportTickets = res.tickets; adminSupportCounts = res.counts; adminSupportError = null; true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { if (!quiet) adminSupportError = msg(t); false }
+        finally { if (!quiet) adminSupportLoading = false }
+    }
+    suspend fun loadAdminSupportTicket(id: Long, quiet: Boolean = false): Boolean {
+        if (previewNoNetwork) return true
+        if (!quiet) adminSupportLoading = true
+        return try { adminSupportDetail = api.adminSupportTicket(id); adminSupportError = null; true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { if (!quiet) { adminSupportError = msg(t); toast(msg(t)) }; false }
+        finally { if (!quiet) adminSupportLoading = false }
+    }
+    suspend fun replyAdminSupport(id: Long, text: String): Boolean {
+        if (text.isBlank()) { toast("Напишите ответ клиенту"); return false }
+        adminSupportSending = true
+        return try { adminSupportDetail = api.adminSupportReply(id, text.trim()); toast("Ответ отправлен клиенту"); loadAdminSupport(true); true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { toast(msg(t)); false }
+        finally { adminSupportSending = false }
+    }
+    suspend fun closeAdminSupport(id: Long): Boolean {
+        return try { adminSupportDetail = api.adminSupportClose(id); toast("Тикет закрыт"); loadAdminSupport(true); true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { toast(msg(t)); false }
+    }
+    suspend fun reopenAdminSupport(id: Long): Boolean {
+        return try { adminSupportDetail = api.adminSupportReopen(id); toast("Тикет снова открыт"); loadAdminSupport(true); true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { toast(msg(t)); false }
+    }
     suspend fun adminCall(block: suspend () -> Unit): Boolean {
         return try { block(); lastError = null; true }
         catch (_: UnauthorizedException) { me = null; false }
@@ -217,6 +261,7 @@ class AppState(val context: Context) {
     suspend fun logout() {
         try { api.logout() } catch (_: Throwable) {}
         me = null; adminOverview = null; adminLive = null; authNotice = null
+        adminSupportTickets = emptyList(); adminSupportDetail = null; adminSupportCounts = com.artisha.engineer.data.SupportCounts(); adminSupportError = null; adminSupportOpenId = null
         notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; notificationLoaded = false; dismissedNotificationIds.clear()
     }
 }

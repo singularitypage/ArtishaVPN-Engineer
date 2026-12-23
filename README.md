@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.4.0 (versionCode 5)
+- **Версия:** 1.5.0 (versionCode 6)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -20,6 +20,7 @@
 - Профиль: аватар (центр-кроп 512×512), данные аккаунта, тариф, документы, поддержка, выход.
 - Панель разработчика: сводка, пользователи (код, лимиты, роли, пауза, удаление, перевыпуск, ручное создание), приглашения, аудит, live-мониторинг S-UI и управление ядром, «Важный баннер».
 - **OTA-обновления:** автопроверка при старте, ручная проверка, прогресс загрузки, проверка целостности и подписи, системный установщик Android.
+- **Техподдержка (v1.5.0):** тикеты в личном кабинете сайта (описание, скриншот, точная дата и время), FAQ-бот, кнопка «Позови специалиста», анонимные ответы админов и раздел «Поддержка» в Engineer.
 
 ## S-UI синхронизация (v1.1.0)
 
@@ -56,6 +57,19 @@
 - Временный APK после передачи в сессию удаляется. `FileProvider` и `update_file_paths.xml` удалены из обновления.
 - `UpdateInstallReceiver` получает статусы сессии и ведёт состояние `INSTALLING → AWAITING_CONFIRMATION → INSTALLED / ERROR`.
 
+## Техподдержка (v1.5.0, backend v2.5.0)
+
+- В личном кабинете сайта — раздел **«Центр поддержки»**: список своих обращений, форма «Новое обращение» (тема, описание, скриншот PNG/JPG/WebP до 5 МБ), переписка, статусы и точные дата/время каждого сообщения (dd.MM.yyyy, HH:mm:ss).
+- Вверху раздела — плашка: **«Система тикетов поддержки сейчас тестируется. Ответы на обращения не гарантируются.»**
+- Первое обращение создаёт тикет и сразу отправляется администраторам (уведомление + строка в очереди) — без ожидания эскалации. Админ-раздел сайта и вкладка **«Поддержка»** в Engineer показывают очередь с первого сообщения.
+- FAQ-бот отвечает первым: «Здравствуйте! Задайте вопрос, а я постараюсь на него дать ответы» и даёт методичный ответ по темам подключения, ключей/подписок, лимитов, скорости, входа, регистрации и т. п.
+- После ответа бота доступна плашка **«Позови специалиста»** (также автоматически, если клиент написал «Позови оператора» / «Вопрос сложный»). Тикет помечается escalated, админам уходит отдельное уведомление.
+- Ответы администраторов не раскрывают реальные имена/аватарки: author_name = **«Саша»** или **«Женя»**, author_role = **«Старший специалист»**. Публикуется анонимный цветной аватар-инициал.
+- Engineer v1.5.0 (вкладка админки «Поддержка»): очередь тикетов, счётчики, просмотр скриншотов, поле ответа, закрытие/повторное открытие, автообновление каждые 7 секунд. Уведомления о тикетах открывают конкретный тикет.
+- Автозакрытие: если тикет без ответа/активности **7 дней** (supportAutoCloseSeconds), фоновая задача закрывает его (status=closed, close_reason=auto_7d) и добавляет системное сообщение. Повторная запись в закрытый тикет не принимается — можно создать новое обращение.
+- API: GET/POST /api/support/tickets, GET /api/support/tickets/{id}, POST .../{id}/messages, POST .../{id}/escalate, POST .../{id}/close, GET /api/support/messages/{id}/screenshot; админ: GET /api/admin/support/tickets, GET .../{id}, POST .../{id}/reply|close|reopen.
+- Миграция БД: таблицы support_tickets и support_messages (screenshot BLOB, read_by_user/read_by_admin, escalated_at, closed_at, close_reason). Все запросы проверяют владельца тикета или роль администратора; скриншоты доступны только владельцу и админам.
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -63,15 +77,15 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.4.0",
-  "versionCode": 5,
-  "publishedAt": "2026-12-22T12:32:02Z",
-  "notes": "• Бесшовное обновление: кнопка «Обновить приложение» запускает загрузку, проверку и установку без выбора файла.\n• Статус-бар: постоянное уведомление с прогрессом загрузки, проверкой SHA-256/подписи и установкой.\n• Установка через системный PackageInstaller Session (как в Discord): только системное подтверждение, без пути к APK и FileProvider.\n• Временный APK удаляется после передачи в сессию установки; запрос разрешения обрабатывается автоматически.",
+  "versionName": "1.5.0",
+  "versionCode": 6,
+  "publishedAt": "2026-12-23T10:02:09Z",
+  "notes": "• Поддержка в личном кабинете сайта: обращения, скриншот, точная дата и время каждого сообщения.\n• FAQ-бот отвечает на типовые вопросы; кнопка «Позови специалиста» передаёт тикет администраторам.\n• Engineer 1.5.0: раздел «Поддержка» в админке — очередь с первого сообщения, скриншоты, ответы, закрытие и повторное открытие.\n• Ответы специалистов анонимны: «Саша» или «Женя», «Старший специалист» — без настоящих имён и аватарок.\n• Тикеты без ответа 7 дней закрываются автоматически. Администраторы сразу получают уведомление о новом тикете и эскалации.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.4.0/ArtishaVPN-Engineer-1.4.0.apk",
-      "sha256": "c6e99a819efd6eefa1822b84eb4873b3c6510b93d4c9fd40fc8cef8c5d8d31d0",
-      "sizeBytes": 1746308
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.5.0/ArtishaVPN-Engineer-1.5.0.apk",
+      "sha256": "9da8286571bcf7d907c03e4d85d5d3d6d1774cac133b34d7dde8c017f8f3bf86",
+      "sizeBytes": 1762688
     }
   }
 }
@@ -88,7 +102,7 @@
 7. Если Android требует разрешение «Установка неизвестных приложений» — открываются настройки, после возврата `MainActivity.onResume` продолжает установку автоматически.
 8. При `STATUS_PENDING_USER_ACTION` показывается только обычное системное окно подтверждения «Обновить». После `STATUS_SUCCESS` приложение заменяется на месте. Временный APK удаляется сразу после передачи в сессию; установочных файлов для пользователя не остаётся.
 
-**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.4.0), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
+**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.5.0), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
 
 ## Сборка
 
@@ -99,18 +113,18 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.4.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.4.0.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.5.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.5.0.apk` (dist/ в .gitignore).
 
 ## Проверка
 
-- Go backend v2.4.1: мобильные auth endpoints и CSRF в production; go test ./... и go vet ./...
-- ApiClientLiveTest: реальный HTTPS (status 2.2.1, auth methods, Telegram start/status, 401 без сессии).
+- Go backend v2.5.0: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
+- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.0, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 5.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 6.
 - CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest: 10 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
-APK SHA-256: c6e99a819efd6eefa1822b84eb4873b3c6510b93d4c9fd40fc8cef8c5d8d31d0 · 1 746 308 байт.
+APK SHA-256: 9da8286571bcf7d907c03e4d85d5d3d6d1774cac133b34d7dde8c017f8f3bf86 · 1 762 688 байт.
 
-Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/10-notifications.png, 12-website-access-request.png, 13-website-rejected.png, 14-app-icon-wrench.png, 15-website-sui-configs.png.
+Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png.

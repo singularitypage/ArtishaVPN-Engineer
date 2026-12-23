@@ -210,12 +210,12 @@ data class SuiSnapshot(
 
 data class AppNotification(
     val id: Long, val kind: String, val title: String, val body: String, val createdAt: Long,
-    val read: Boolean, val dataUserId: Long?, val dataName: String, val dataEmail: String,
+    val read: Boolean, val dataUserId: Long?, val dataName: String, val dataEmail: String, val dataTicketId: Long? = null,
 ) {
     companion object {
         fun fromJson(o: JSONObject): AppNotification {
             val d = o.optJSONObject("data")
-            return AppNotification(o.optLong("id"), o.s("kind"), o.s("title"), o.s("body"), o.optLong("created_at"), o.bool("read"), d?.longOrNull("user_id"), d?.s("name") ?: "", d?.s("email") ?: "")
+            return AppNotification(o.optLong("id"), o.s("kind"), o.s("title"), o.s("body"), o.optLong("created_at"), o.bool("read"), d?.longOrNull("user_id"), d?.s("name") ?: "", d?.s("email") ?: "", d?.longOrNull("ticket_id"))
         }
     }
 }
@@ -231,4 +231,55 @@ data class NotificationFeed(val items: List<AppNotification>, val unread: Int, v
 
 data class SuiPanelAccess(val url: String, val cookieName: String, val cookieValue: String) {
     companion object { fun fromJson(o: JSONObject) = SuiPanelAccess(o.s("url"), o.s("cookie_name"), o.s("cookie_value")) }
+}
+
+data class SupportTicketUser(val id: Long, val name: String, val email: String)
+data class SupportTicketSummary(
+    val id: Long, val subject: String, val status: String, val createdAt: Long, val updatedAt: Long,
+    val escalated: Boolean, val escalatedAt: Long?, val closedAt: Long?, val closeReason: String,
+    val lastMessage: String, val lastAuthor: String, val messageCount: Int, val unread: Int,
+    val user: SupportTicketUser? = null,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): SupportTicketSummary {
+            val u = o.optJSONObject("user")
+            return SupportTicketSummary(
+                id = o.optLong("id"), subject = o.s("subject"), status = o.s("status"), createdAt = o.optLong("created_at"), updatedAt = o.optLong("updated_at"),
+                escalated = o.bool("escalated"), escalatedAt = o.longOrNull("escalated_at"), closedAt = o.longOrNull("closed_at"), closeReason = o.s("close_reason"),
+                lastMessage = o.s("last_message"), lastAuthor = o.s("last_author"), messageCount = o.optInt("message_count"), unread = o.optInt("unread"),
+                user = u?.let { SupportTicketUser(it.optLong("id"), it.s("name"), it.s("email")) },
+            )
+        }
+    }
+}
+data class SupportTicketMessage(
+    val id: Long, val ticketId: Long, val authorType: String, val authorName: String, val authorRole: String,
+    val body: String, val createdAt: Long, val hasScreenshot: Boolean, val screenshotUrl: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): SupportTicketMessage = SupportTicketMessage(
+            id = o.optLong("id"), ticketId = o.optLong("ticket_id"), authorType = o.s("author_type"), authorName = o.s("author_name"), authorRole = o.s("author_role"),
+            body = o.s("body"), createdAt = o.optLong("created_at"), hasScreenshot = o.bool("has_screenshot"), screenshotUrl = o.s("screenshot_url"),
+        )
+    }
+}
+data class SupportTicketDetail(val ticket: SupportTicketSummary, val messages: List<SupportTicketMessage>, val canEscalate: Boolean) {
+    companion object {
+        fun fromJson(o: JSONObject): SupportTicketDetail {
+            val list = mutableListOf<SupportTicketMessage>()
+            o.optJSONArray("messages")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { list.add(SupportTicketMessage.fromJson(it)) } }
+            return SupportTicketDetail(SupportTicketSummary.fromJson(o.getJSONObject("ticket")), list, o.bool("can_escalate"))
+        }
+    }
+}
+data class SupportCounts(val total: Int = 0, val open: Int = 0, val escalated: Int = 0, val answered: Int = 0, val closed: Int = 0)
+data class SupportTicketList(val tickets: List<SupportTicketSummary>, val counts: SupportCounts) {
+    companion object {
+        fun fromJson(o: JSONObject): SupportTicketList {
+            val list = mutableListOf<SupportTicketSummary>()
+            o.optJSONArray("tickets")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { list.add(SupportTicketSummary.fromJson(it)) } }
+            val c = o.optJSONObject("counts") ?: JSONObject()
+            return SupportTicketList(list, SupportCounts(c.optInt("total"), c.optInt("open"), c.optInt("escalated"), c.optInt("answered"), c.optInt("closed")))
+        }
+    }
 }

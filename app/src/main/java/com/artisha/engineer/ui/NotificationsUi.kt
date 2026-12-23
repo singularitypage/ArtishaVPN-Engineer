@@ -108,14 +108,14 @@ fun NotificationsScreen(state: AppState) {
             SecondaryButton("Обновить", icon = Icons.Rounded.Refresh, modifier = Modifier.weight(1f), onClick = { scope.launch { state.pollNotifications(); state.toast("Обновлено") } })
         }
         if (items.isEmpty()) { GlassCard { Text("Пока нет уведомлений", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(5.dp)); Text("Здесь появятся заявки на доступ, одобрения, лимиты и другие события аккаунта.", color = Ab.muted, style = MaterialTheme.typography.bodySmall) } }
-        items.forEach { n -> NotificationCard(state, n) { scope.launch { if (!n.read) state.markNotificationRead(n.id) } } }
+        items.forEach { n -> NotificationCard(state, n) { scope.launch { if (!n.read) state.markNotificationRead(n.id); if (n.kind.startsWith("support_") && n.dataTicketId != null && state.me?.user?.isAdmin == true) state.adminSupportOpenId = n.dataTicketId } } }
         Spacer(Modifier.height(8.dp)); Text("Чтобы системные push-уведомления были видны, разреши уведомления для ArtishaVPN Engineer в настройках Android.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun NotificationCard(state: AppState, n: AppNotification, onRead: () -> Unit) {
-    val tint = when (n.kind) { "access_request" -> Ab.accent; "access_approved", "access_restored" -> Ab.green; "access_rejected", "account_suspended" -> Ab.red; else -> Ab.violet }
+    val tint = when (n.kind) { "access_request", "support_new_message" -> Ab.accent; "access_approved", "access_restored" -> Ab.green; "access_rejected", "account_suspended" -> Ab.red; "support_new_ticket", "support_escalated" -> Ab.amber; else -> Ab.violet }
     GlassCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onRead), padding = 13.dp, line = if (n.read) Ab.line else tint.copy(alpha = 0.45f)) {
         Row(verticalAlignment = Alignment.CenterVertically) { StatusDot(if (n.read) Ab.dim else tint); Spacer(Modifier.width(7.dp)); Text(n.title, style = MaterialTheme.typography.titleMedium, color = Ab.ink, modifier = Modifier.weight(1f)); if (!n.read) Pill("NEW", tint); Spacer(Modifier.width(6.dp)); Text(timeAgo(n.createdAt), color = Ab.dim, style = MaterialTheme.typography.bodySmall) }
         Spacer(Modifier.height(4.dp)); Text(n.body, color = Ab.soft, style = MaterialTheme.typography.bodySmall)

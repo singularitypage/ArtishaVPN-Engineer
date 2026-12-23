@@ -42,7 +42,7 @@ import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.ceil
 
-private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Sui("S-UI", Icons.Rounded.Dns), Banner("Баннер", Icons.Rounded.NotificationsActive) }
+private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Sui("S-UI", Icons.Rounded.Dns), Support("Поддержка", Icons.Rounded.SupportAgent), Banner("Баннер", Icons.Rounded.NotificationsActive) }
 
 @Composable
 fun AdminRoot(state: AppState) {
@@ -50,9 +50,10 @@ fun AdminRoot(state: AppState) {
     var section by rememberSaveable { mutableIntStateOf(0) }
     var lastRefresh by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); lastRefresh = System.currentTimeMillis() }
-    LaunchedEffect(section) { if (AdminSection.entries[section] == AdminSection.Sui) state.loadAdminSui() }
+    LaunchedEffect(state.adminSupportOpenId) { if (state.adminSupportOpenId != null) section = AdminSection.Support.ordinal }
+    LaunchedEffect(section) { if (AdminSection.entries[section] == AdminSection.Sui) state.loadAdminSui(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
         Spacer(Modifier.height(4.dp)); Text("Пользователи, ключи, приглашения и живое состояние S-UI.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(14.dp))
         Spacer(Modifier.height(12.dp)); SecondaryButton(if (state.suiPanelLoading) "Открываем S-UI панель…" else "Открыть S-UI панель", icon = Icons.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(), enabled = !state.suiPanelLoading, onClick = { scope.launch { state.openSuiPanel() } })
@@ -65,6 +66,7 @@ fun AdminRoot(state: AppState) {
             AdminSection.Invites -> AdminInvitesSection(state, scope)
             AdminSection.Live -> AdminLiveSection(state, scope)
             AdminSection.Sui -> AdminSuiSection(state, scope)
+            AdminSection.Support -> AdminSupportSection(state, scope)
             AdminSection.Banner -> AdminBannerSection(state, scope)
         }
         Spacer(Modifier.height(30.dp))
