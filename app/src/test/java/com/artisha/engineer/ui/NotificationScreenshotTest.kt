@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -48,6 +49,16 @@ class NotificationScreenshotTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("НЕАКТУАЛЬНО").assertCountEquals(1)
         composeRule.onRoot().captureRoboImage(filePath = File(out, "10-notifications.png").absolutePath)
+    }
+
+    @Test fun notificationDeleteAllAsksForConfirmation() {
+        val s = state(); s.notifications = listOf(request()); s.notificationUnread = 1
+        composeRule.setContent { ArtishaTheme { AppBackground { NotificationsScreen(s) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Удалить все").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Удалить все уведомления?").assertIsDisplayed()
+        composeRule.onNodeWithText("Все уведомления будут удалены без возможности восстановления.").assertIsDisplayed()
     }
 
     @Test fun accessRequestDialogHasNoCodeApproveAction() {

@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.7.1 (versionCode 9)
+- **Версия:** 1.7.2 (versionCode 10)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -122,6 +122,14 @@
 - Engineer: карточка с меткой НЕАКТУАЛЬНО, без NEW и без открытия окна/перехода; фоновый NotificationPollService не показывает их как системный push; кнопка «Удалить все» с подтверждением.
 - Скриншоты: docs/screenshots/10-notifications.png (Android), docs/screenshots/23-site-notifications-stale.png (сайт).
 
+## Надёжность кнопок уведомлений (Engineer 1.7.2 / сайт 2.5.9)
+
+- Сайт: «Удалить все» больше не использует нативный window.confirm (его могут подавлять расширения) — подтверждение двумя нажатиями самой кнопкой («Нажми ещё раз — удалить всё», 5 секунд).
+- Сайт: «Прочитать все» показывает «Непрочитанных уведомлений нет.», если непрочитанных нет; во время запроса кнопка показывает «Читаем…» и блокируется от повторного нажатия. После успеха список и счётчик обновляются сразу.
+- Engineer: «Прочитать все» всегда даёт обратную связь (тост «Непрочитанных уведомлений нет.» либо выполняет запрос); после успеха локально снимает read-флаги и обнуляет счётчик, затем обновляется с сервера.
+- Engineer: «Удалить все» открывает подтверждение; успешное удаление очищает локальный список и счётчик.
+- Скриншот: docs/screenshots/24-site-notification-delete-confirm.png.
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -129,14 +137,14 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.7.1",
-  "versionCode": 9,
-  "publishedAt": "2026-12-23T13:06:57Z",
-  "notes": "• Обработанные заявки и отвеченные тикеты больше не всплывают у второго администратора: уведомления приходят с пометкой НЕАКТУАЛЬНО и не открывают окно заявки.\n• Добавлена кнопка «Удалить все» с подтверждением.\n• Сайт v2.5.8: те же правила актуальности уведомлений и удаление всех уведомлений.",
+  "versionName": "1.7.2",
+  "versionCode": 10,
+  "publishedAt": "2026-12-23T20:15:36Z",
+  "notes": "• Исправлены кнопки уведомлений «Прочитать все» и «Удалить все»: теперь всегда есть видимая реакция, состояние обновляется сразу после успешного запроса.\n• При нуле непрочитанных «Прочитать все» сообщает об этом вместо молчаливого бездействия.\n• Сайт v2.5.9: «Удалить все» подтверждается повторным нажатием самой кнопки; «Прочитать все» показывает состояние «Читаем…» и результат.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.1/ArtishaVPN-Engineer-1.7.1.apk",
-      "sha256": "7ebdde95088f8537ced0cedf89a23c93dcefa775224ead1513684f75f197bd8c",
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.2/ArtishaVPN-Engineer-1.7.2.apk",
+      "sha256": "415c92bdd7b67b6bfdf50bdcd97231e6d77b6a2ad07713231db506d141d8b490",
       "sizeBytes": 1898732
     }
   }
@@ -154,7 +162,7 @@
 7. Если Android требует разрешение «Установка неизвестных приложений» — открываются настройки, после возврата `MainActivity.onResume` продолжает установку автоматически.
 8. При `STATUS_PENDING_USER_ACTION` показывается только обычное системное окно подтверждения «Обновить». После `STATUS_SUCCESS` приложение заменяется на месте. Временный APK удаляется сразу после передачи в сессию; установочных файлов для пользователя не остаётся.
 
-**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.7.1), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
+**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.7.2), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
 
 ## Сборка
 
@@ -165,7 +173,7 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.7.1). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.7.1.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.7.2). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.7.2.apk` (dist/ в .gitignore).
 
 ## Проверка
 
@@ -173,7 +181,7 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 - ApiClientLiveTest: реальный HTTPS (/api/status 2.5.6, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 9.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 10.
 - CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest + SupportAdminScreenshotTest: 13 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots. SupportModelsTest: 2 теста. Всего 24 теста, 0 ошибок.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 

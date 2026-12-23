@@ -105,7 +105,7 @@ fun NotificationsScreen(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically) { SectionLine("ЦЕНТР СОБЫТИЙ", "Уведомления"); Spacer(Modifier.weight(1f)); if (state.notificationUnread > 0) Pill("NEW " + state.notificationUnread, Ab.accent) }
         Text("Новые заявки приходят отдельным большим окном. Уведомления обновляются каждую секунду, а фоновая служба показывает системный push, даже когда приложение закрыто. Устаревшие события остаются в списке с пометкой НЕАКТУАЛЬНО и больше не открывают окно заявки.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton("Прочитать все", icon = Icons.Rounded.DoneAll, modifier = Modifier.weight(1f), enabled = state.notificationUnread > 0, onClick = { scope.launch { try { state.api.markAllNotificationsRead(); state.toast("Все уведомления прочитаны"); state.pollNotifications() } catch (t: Throwable) { state.toast(t.message ?: "Ошибка") } } })
+            SecondaryButton("Прочитать все", icon = Icons.Rounded.DoneAll, modifier = Modifier.weight(1f), onClick = { if (state.notificationUnread <= 0 && items.none { !it.read && !it.stale }) state.toast("Непрочитанных уведомлений нет.") else scope.launch { state.markAllNotificationsRead() } })
             SecondaryButton("Обновить", icon = Icons.Rounded.Refresh, modifier = Modifier.weight(1f), onClick = { scope.launch { state.pollNotifications(); state.toast("Обновлено") } })
         }
         if (items.isNotEmpty()) SecondaryButton("Удалить все", icon = Icons.Rounded.DeleteSweep, modifier = Modifier.fillMaxWidth(), onClick = { confirmClear = true })

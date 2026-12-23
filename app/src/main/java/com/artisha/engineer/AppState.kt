@@ -247,6 +247,16 @@ class AppState(val context: Context) {
         } catch (_: UnauthorizedException) { me = null }
         catch (t: Throwable) { toast(msg(t)) }
     }
+    suspend fun markAllNotificationsRead() {
+        try {
+            val res = api.markAllNotificationsRead()
+            notifications = notifications.map { if (it.stale) it else it.copy(read = true) }
+            notificationUnread = res.optInt("unread", 0)
+            toast("Все уведомления прочитаны")
+            pollNotifications()
+        } catch (_: UnauthorizedException) { me = null }
+        catch (t: Throwable) { toast(msg(t)) }
+    }
     suspend fun markNotificationRead(id: Long) {
         try {
             val res = api.markNotificationRead(id)
