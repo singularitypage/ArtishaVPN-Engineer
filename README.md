@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.7.0 (versionCode 8)
+- **Версия:** 1.7.1 (versionCode 9)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -57,7 +57,7 @@
 - Временный APK после передачи в сессию удаляется. `FileProvider` и `update_file_paths.xml` удалены из обновления.
 - `UpdateInstallReceiver` получает статусы сессии и ведёт состояние `INSTALLING → AWAITING_CONFIRMATION → INSTALLED / ERROR`.
 
-## Техподдержка (v1.5.0+, backend v2.5.6)
+## Техподдержка (v1.5.0+, backend v2.5.8)
 
 - В личном кабинете сайта — раздел **«Центр поддержки»**: список своих обращений, форма «Новое обращение» (тема, описание, скриншот PNG/JPG/WebP до 5 МБ), переписка, статусы и точные дата/время каждого сообщения (dd.MM.yyyy, HH:mm:ss).
 - Вверху раздела — плашка: **«Система тикетов поддержки сейчас тестируется. Ответы на обращения не гарантируются.»**
@@ -112,6 +112,16 @@
 - У специалистов («Саша»/«Женя») остаётся прежняя иллюстрация оператора: `/static/support-avatar.png` и `res/drawable-nodpi/support_avatar.png`.
 - Аватарки-буквы остаются только у сообщений пользователя.
 
+## Актуальность уведомлений и удаление всех (Engineer 1.7.1 / сайт 2.5.8)
+
+- В notifications добавлены resolved_at и resolved_reason: это глобальная неактуальность события, в отличие от личного read_at.
+- После одобрения/отклонения заявки, выдачи кода, активации или удаления пользователя все копии access_request у администраторов помечаются неактуальными. Они остаются в списке, но не считаются непрочитанными и не открывают окно заявки.
+- Админские уведомления поддержки (support_new_ticket, support_new_message, support_escalated) помечаются неактуальными после ответа/закрытия/повторного открытия тикета или нового сообщения пользователя.
+- В API уведомлений добавлены stale, resolved_at, resolved_reason. unread не учитывает неактуальные; POST /api/notifications/delete-all удаляет все уведомления текущего пользователя.
+- Сайт: неактуальные карточки приглушённые с меткой «НЕАКТУАЛЬНО», не нажимаются для заявки, не вызывают браузерный push и не открывают окно; если заявку обработал другой админ — открытое окно закрывается. Кнопка «Удалить все» с подтверждением.
+- Engineer: карточка с меткой НЕАКТУАЛЬНО, без NEW и без открытия окна/перехода; фоновый NotificationPollService не показывает их как системный push; кнопка «Удалить все» с подтверждением.
+- Скриншоты: docs/screenshots/10-notifications.png (Android), docs/screenshots/23-site-notifications-stale.png (сайт).
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -119,14 +129,14 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.7.0",
-  "versionCode": 8,
-  "publishedAt": "2026-12-23T11:16:47Z",
-  "notes": "• Отдельная аватарка бота — робот в наушниках с речевым облачком. У специалистов («Саша»/«Женя») остаётся аватарка оператора.\n• Сайт v2.5.7: та же аватарка бота для ответов бота в поддержке.\n• Без других изменений поведения поддержки.",
+  "versionName": "1.7.1",
+  "versionCode": 9,
+  "publishedAt": "2026-12-23T13:06:57Z",
+  "notes": "• Обработанные заявки и отвеченные тикеты больше не всплывают у второго администратора: уведомления приходят с пометкой НЕАКТУАЛЬНО и не открывают окно заявки.\n• Добавлена кнопка «Удалить все» с подтверждением.\n• Сайт v2.5.8: те же правила актуальности уведомлений и удаление всех уведомлений.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.0/ArtishaVPN-Engineer-1.7.0.apk",
-      "sha256": "33f630f888b59323256434e39f10291d379e831886852f648cdaaf98bcdaa584",
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.1/ArtishaVPN-Engineer-1.7.1.apk",
+      "sha256": "7ebdde95088f8537ced0cedf89a23c93dcefa775224ead1513684f75f197bd8c",
       "sizeBytes": 1898732
     }
   }
@@ -144,7 +154,7 @@
 7. Если Android требует разрешение «Установка неизвестных приложений» — открываются настройки, после возврата `MainActivity.onResume` продолжает установку автоматически.
 8. При `STATUS_PENDING_USER_ACTION` показывается только обычное системное окно подтверждения «Обновить». После `STATUS_SUCCESS` приложение заменяется на месте. Временный APK удаляется сразу после передачи в сессию; установочных файлов для пользователя не остаётся.
 
-**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.7.0), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
+**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.7.1), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
 
 ## Сборка
 
@@ -155,7 +165,7 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.7.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.7.0.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.7.1). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.7.1.apk` (dist/ в .gitignore).
 
 ## Проверка
 
@@ -163,10 +173,10 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 - ApiClientLiveTest: реальный HTTPS (/api/status 2.5.6, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 8.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 9.
 - CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest + SupportAdminScreenshotTest: 13 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots. SupportModelsTest: 2 теста. Всего 24 теста, 0 ошибок.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
-APK SHA-256: 33f630f888b59323256434e39f10291d379e831886852f648cdaaf98bcdaa584 · 1 898 732 байт.
+APK SHA-256: 7ebdde95088f8537ced0cedf89a23c93dcefa775224ead1513684f75f197bd8c · 1898732 байт.
 
 Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png, 20-admin-panels-collapsed.png, 21-onboarding-consent-checked.png, 22-admin-bot-knowledge.png.

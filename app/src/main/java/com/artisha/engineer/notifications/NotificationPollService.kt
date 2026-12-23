@@ -86,7 +86,7 @@ class NotificationPollService : Service() {
                         } else {
                             for (n in feed.items.sortedBy { it.id }) {
                                 if (n.id > last) {
-                                    if (!n.read) showEvent(n)
+                                    if (!n.read && !n.stale) showEvent(n)
                                     last = n.id
                                 }
                             }

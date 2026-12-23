@@ -210,12 +210,12 @@ data class SuiSnapshot(
 
 data class AppNotification(
     val id: Long, val kind: String, val title: String, val body: String, val createdAt: Long,
-    val read: Boolean, val dataUserId: Long?, val dataName: String, val dataEmail: String, val dataTicketId: Long? = null,
+    val read: Boolean, val dataUserId: Long?, val dataName: String, val dataEmail: String, val dataTicketId: Long? = null, val stale: Boolean = false,
 ) {
     companion object {
         fun fromJson(o: JSONObject): AppNotification {
             val d = o.optJSONObject("data")
-            return AppNotification(o.optLong("id"), o.s("kind"), o.s("title"), o.s("body"), o.optLong("created_at"), o.bool("read"), d?.longOrNull("user_id"), d?.s("name") ?: "", d?.s("email") ?: "", d?.longOrNull("ticket_id"))
+            return AppNotification(o.optLong("id"), o.s("kind"), o.s("title"), o.s("body"), o.optLong("created_at"), o.bool("read"), d?.longOrNull("user_id"), d?.s("name") ?: "", d?.s("email") ?: "", d?.longOrNull("ticket_id"), o.bool("stale"))
         }
     }
 }

@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "versionName": "1.7.0",
-  "versionCode": 8,
-  "publishedAt": "2026-12-23T11:16:47Z",
-  "notes": "• Отдельная аватарка бота — робот в наушниках с речевым облачком. У специалистов («Саша»/«Женя») остаётся аватарка оператора.\n• Сайт v2.5.7: та же аватарка бота для ответов бота в поддержке.\n• Без других изменений поведения поддержки.",
+  "versionName": "1.7.1",
+  "versionCode": 9,
+  "publishedAt": "2026-12-23T13:06:57Z",
+  "notes": "• Обработанные заявки и отвеченные тикеты больше не всплывают у второго администратора: уведомления приходят с пометкой НЕАКТУАЛЬНО и не открывают окно заявки.\n• Добавлена кнопка «Удалить все» с подтверждением.\n• Сайт v2.5.8: те же правила актуальности уведомлений и удаление всех уведомлений.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.0/ArtishaVPN-Engineer-1.7.0.apk",
-      "sha256": "33f630f888b59323256434e39f10291d379e831886852f648cdaaf98bcdaa584",
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.7.1/ArtishaVPN-Engineer-1.7.1.apk",
+      "sha256": "7ebdde95088f8537ced0cedf89a23c93dcefa775224ead1513684f75f197bd8c",
       "sizeBytes": 1898732
     }
   }

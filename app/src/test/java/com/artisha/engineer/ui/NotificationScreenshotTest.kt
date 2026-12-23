@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -38,11 +40,13 @@ class NotificationScreenshotTest {
         val s = state()
         s.notifications = listOf(
             AppNotification(900, "access_rejected", "Заявка отклонена", "Администратор отклонил заявку на доступ.", System.currentTimeMillis() / 1000 - 3600, true, null, "", ""),
+            AppNotification(899, "access_request", "Новая заявка на доступ", "Заявка уже обработана другим администратором.", System.currentTimeMillis() / 1000 - 7200, false, 11, "Старый Пользователь", "old@example.test", stale = true),
             request(),
         )
         s.notificationUnread = 1
         composeRule.setContent { ArtishaTheme { AppBackground { NotificationsScreen(s) } } }
         composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("НЕАКТУАЛЬНО").assertCountEquals(1)
         composeRule.onRoot().captureRoboImage(filePath = File(out, "10-notifications.png").absolutePath)
     }
 

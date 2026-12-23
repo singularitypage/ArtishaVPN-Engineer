@@ -217,10 +217,10 @@ class AppState(val context: Context) {
             notificationLoaded = true
             accessRequestNotification?.let { current ->
                 val fresh = feed.items.firstOrNull { it.id == current.id }
-                if (fresh == null || fresh.read) accessRequestNotification = null
+                if (fresh == null || fresh.read || fresh.stale) accessRequestNotification = null
             }
             if (accessRequestNotification == null) {
-                val candidate = feed.items.firstOrNull { it.kind == "access_request" && !it.read && it.dataUserId != null && !dismissedNotificationIds.contains(it.id) }
+                val candidate = feed.items.firstOrNull { it.kind == "access_request" && !it.read && !it.stale && it.dataUserId != null && !dismissedNotificationIds.contains(it.id) }
                 if (candidate != null) {
                     dismissedNotificationIds.add(candidate.id)
                     accessRequestNotification = candidate
@@ -238,6 +238,14 @@ class AppState(val context: Context) {
             me = fresh
             if (before == "awaiting_code" && fresh.accessState == "active") toast("Доступ одобрен — ключ готов.")
         } catch (_: UnauthorizedException) { me = null } catch (_: Throwable) {}
+    }
+    suspend fun clearAllNotifications() {
+        try {
+            api.deleteAllNotifications()
+            notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; dismissedNotificationIds.clear()
+            toast("Все уведомления удалены")
+        } catch (_: UnauthorizedException) { me = null }
+        catch (t: Throwable) { toast(msg(t)) }
     }
     suspend fun markNotificationRead(id: Long) {
         try {
