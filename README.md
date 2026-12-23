@@ -4,7 +4,7 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.5.0 (versionCode 6)
+- **Версия:** 1.6.0 (versionCode 7)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -57,7 +57,7 @@
 - Временный APK после передачи в сессию удаляется. `FileProvider` и `update_file_paths.xml` удалены из обновления.
 - `UpdateInstallReceiver` получает статусы сессии и ведёт состояние `INSTALLING → AWAITING_CONFIRMATION → INSTALLED / ERROR`.
 
-## Техподдержка (v1.5.0, backend v2.5.2)
+## Техподдержка (v1.5.0+, backend v2.5.4)
 
 - В личном кабинете сайта — раздел **«Центр поддержки»**: список своих обращений, форма «Новое обращение» (тема, описание, скриншот PNG/JPG/WebP до 5 МБ), переписка, статусы и точные дата/время каждого сообщения (dd.MM.yyyy, HH:mm:ss).
 - Вверху раздела — плашка: **«Система тикетов поддержки сейчас тестируется. Ответы на обращения не гарантируются.»**
@@ -86,6 +86,13 @@
 - Счётчики/текст live-мониторинга тоже обновляются только при изменении значения. Поэтому фоновые 7-секундные и секундные опросы не создают лишних перерисовок.
 - Работают кнопки «Назад/Вперёд» браузера (popstate) без полной перезагрузки.
 
+## Аватарка поддержки и стабилизация вкладок (Engineer 1.6.0 / сайт 2.5.4)
+
+- Для ответов специалиста и бота на сайте и в Engineer используется один и тот же рисунок оператора в наушниках с ноутбуком: сайт — /static/support-avatar.png (256×256, 51,7 КБ), Android — res/drawable-nodpi/support_avatar.png. Аватарки-буквы остались только у сообщений пользователя.
+- После нашей первой попытки серый флеш всё ещё наблюдался: дополнительно остановлены фоновые опросы при document.hidden, обновления после возврата в вкладку отложены на 300–350 мс (успевает пройти кадр), а у крупных панелей кабинета и админки отключён тяжёлый backdrop-filter blur.
+- 2.5.3: аватарка поддержки, защита от флеша при возврате в браузерную вкладку. 2.5.4: убрана надпись CODE у поля кода в Telegram-входе.
+- Engine 1.6.0 (versionCode 7) содержит обновлённую аватарку поддержки и все сайтовые правки; OTA обновляет 1.5.0 → 1.6.0.
+
 ## OTA
 
 Манифест: https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json
@@ -93,15 +100,15 @@
 ```json
 {
   "schema": 1,
-  "versionName": "1.5.0",
-  "versionCode": 6,
-  "publishedAt": "2026-12-23T10:02:09Z",
-  "notes": "• Поддержка в личном кабинете сайта: обращения, скриншот, точная дата и время каждого сообщения.\n• FAQ-бот отвечает на типовые вопросы; кнопка «Позови специалиста» передаёт тикет администраторам.\n• Engineer 1.5.0: раздел «Поддержка» в админке — очередь с первого сообщения, скриншоты, ответы, закрытие и повторное открытие.\n• Ответы специалистов анонимны: «Саша» или «Женя», «Старший специалист» — без настоящих имён и аватарок.\n• Тикеты без ответа 7 дней закрываются автоматически. Администраторы сразу получают уведомление о новом тикете и эскалации.",
+  "versionName": "1.6.0",
+  "versionCode": 7,
+  "publishedAt": "2026-12-23T10:42:09Z",
+  "notes": "• Новая аватарка техподдержки: иллюстрация оператора для ответов специалиста и бота (в Engineer и на сайте).\n• Улучшено переключение вкладок: меньше фоновых перерисовок при возврате в браузерную вкладку, отложенные обновления и стабильная отрисовка без серого мигания.\n• Вход через Telegram на сайте: убрана лишняя надпись CODE над полем кода.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.5.0/ArtishaVPN-Engineer-1.5.0.apk",
-      "sha256": "9da8286571bcf7d907c03e4d85d5d3d6d1774cac133b34d7dde8c017f8f3bf86",
-      "sizeBytes": 1762688
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.6.0/ArtishaVPN-Engineer-1.6.0.apk",
+      "sha256": "5d318a56a8d65bbb167b311cf479383b37bb66ed71ffe122d2a4d3d702a37630",
+      "sizeBytes": 1848156
     }
   }
 }
@@ -118,7 +125,7 @@
 7. Если Android требует разрешение «Установка неизвестных приложений» — открываются настройки, после возврата `MainActivity.onResume` продолжает установку автоматически.
 8. При `STATUS_PENDING_USER_ACTION` показывается только обычное системное окно подтверждения «Обновить». После `STATUS_SUCCESS` приложение заменяется на месте. Временный APK удаляется сразу после передачи в сессию; установочных файлов для пользователя не остаётся.
 
-**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.5.0), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
+**Как выпустить OTA-обновление:** поднять versionCode и versionName в `app/build.gradle.kts` → `assembleRelease` → посчитать SHA-256 APK → обновить `ota/latest.json` → создать GitHub Release с тегом (например v1.6.0), прикрепить APK и latest.json. URL «latest» всегда указывает на последний non-prerelease релиз.
 
 ## Сборка
 
@@ -129,18 +136,18 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 .\gradlew.bat --offline --no-daemon assembleRelease
 ```
 
-Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.5.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.5.0.apk` (dist/ в .gitignore).
+Результат: `app/build/outputs/apk/release/app-release.apk`. Готовый APK публикуется в GitHub Releases (см. ассеты релиза v1.6.0). Локальная копия для проверки — `dist/ArtishaVPN-Engineer-1.6.0.apk` (dist/ в .gitignore).
 
 ## Проверка
 
-- Go backend v2.5.2: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
-- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.2, auth methods, Telegram start/status, 401 без сессии).
+- Go backend v2.5.4: поддержка тикетов, бот, эскалация, autoclose, скриншоты; go test ./... и go vet ./...
+- ApiClientLiveTest: реальный HTTPS (/api/status 2.5.4, auth methods, Telegram start/status, 401 без сессии).
 - ApiClientSessionLiveTest: ticket → Set-Cookie → /api/me csrf → logout → 401.
 - OtaManifestTest: валидный манифест, versionCode-сравнение, отказ для HTTP/bad SHA/пустого versionName, SHA-256 вектор.
-- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 6.
+- OtaLiveTest: живой GitHub latest.json → AVAILABLE при versionCode 0 и UP_TO_DATE при 7.
 - CabinetScreensScreenshotTest + AdminSuiScreenshotTest + NotificationScreenshotTest + SupportAdminScreenshotTest: 13 Robolectric/Roborazzi скриншотов 412×915dp; docs/screenshots. SupportModelsTest: 2 теста. Всего 24 теста, 0 ошибок.
 - assembleRelease, apksigner verify (v2), zipalign -c, aapt2 badging: package com.artisha.engineer, label ArtishaVPN Engineer.
 
-APK SHA-256: 9da8286571bcf7d907c03e4d85d5d3d6d1774cac133b34d7dde8c017f8f3bf86 · 1 762 688 байт.
+APK SHA-256: 5d318a56a8d65bbb167b311cf479383b37bb66ed71ffe122d2a4d3d702a37630 · 1 848 156 байт.
 
 Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png, 20-admin-panels-collapsed.png, 21-onboarding-consent-checked.png.

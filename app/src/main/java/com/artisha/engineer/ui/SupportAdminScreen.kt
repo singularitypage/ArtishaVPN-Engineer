@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.artisha.engineer.AppState
+import com.artisha.engineer.R
 import com.artisha.engineer.data.SupportTicketDetail
 import com.artisha.engineer.data.SupportTicketMessage
 import com.artisha.engineer.data.SupportTicketSummary
@@ -182,10 +184,12 @@ private fun SupportMessageCard(state: AppState, m: SupportTicketMessage) {
     val tint = if (isUser) Ab.accent2 else if (isAdmin) Ab.accent else Ab.violet
     val bg = if (isUser) Color(0xFF192C52) else if (isAdmin) Color(0xFF0E2A43) else Color(0xFF1B2145)
     val avatar = m.authorName.trim().take(1).uppercase().ifBlank { "?" }
+    val operatorAvatar = isAdmin || m.authorType == "bot"
     Box(Modifier.fillMaxWidth(), contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(Modifier.fillMaxWidth(0.95f).clip(RoundedCornerShape(16.dp)).background(bg).border(1.dp, tint.copy(alpha = 0.27f), RoundedCornerShape(16.dp)).padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(29.dp).clip(CircleShape).background(tint.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) { Text(avatar, color = tint, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                if (operatorAvatar) Image(painterResource(R.drawable.support_avatar), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(29.dp).clip(CircleShape))
+                else Box(Modifier.size(29.dp).clip(CircleShape).background(tint.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) { Text(avatar, color = tint, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
