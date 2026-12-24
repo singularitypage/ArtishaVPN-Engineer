@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "versionName": "1.8.0",
-  "versionCode": 12,
-  "publishedAt": "2026-12-24T02:51:28Z",
-  "notes": "• Новый раздел «Клиенты»: кто запустил Artisha Connect на Android или ПК, IP, устройство, ОС, версия, статус VPN и выбранный конфиг.\n• Конфиг помечается как СВОЙ (artishavpn.hopto.org) или СТОРОННИЙ; обновление каждые 3 секунды.\n• «Открыть лог» — живой журнал, отправленный из мобильного приложения. Можно удалить клиента и лог; записи старше 3 дней удаляются автоматически.",
+  "versionName": "1.9.1",
+  "versionCode": 14,
+  "publishedAt": "2026-12-24T23:31:39Z",
+  "notes": "• Engineer сам обновляет ключ: /api/me перечитывается при возврате в приложение и каждые 15 секунд, пока он открыт.\n• После перевыпуска или пересоздания ключа в S-UI сразу обновляются ссылка подписки, QR-код и список протоколов — старый токен больше не застревает.\n• Перевыпуск ключа и автообновление сериализованы, чтобы устаревший ответ не вернул старую ссылку.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.8.0/ArtishaVPN-Engineer-1.8.0.apk",
-      "sha256": "3e75689c312e1ed6436016c524fa9d8cc3e0463562dc78650bf38fb8c73834d9",
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.9.1/ArtishaVPN-Engineer-1.9.1.apk",
+      "sha256": "c0d4430e944beed8f0065f4988a7029022acd6a5d878e7f127ab0f87d98fdfed",
       "sizeBytes": 1915116
     }
   }

@@ -158,6 +158,10 @@ class ApiClient(context: Context) {
     suspend fun adminTelemetryClients(): TelemetryList = TelemetryList.fromJson(getJson("/api/admin/desktop-clients"))
     suspend fun adminTelemetryClient(id: String): TelemetryClient = TelemetryClient.fromJson(getJson("/api/admin/desktop-clients?id=" + java.net.URLEncoder.encode(id, "UTF-8")).getJSONObject("client"))
     suspend fun adminDeleteTelemetry(id: String): JSONObject = deleteJson("/api/admin/desktop-clients/" + java.net.URLEncoder.encode(id, "UTF-8"))
+    suspend fun adminBanTelemetry(id: String, reason: String): JSONObject = postJson("/api/admin/desktop-clients/" + java.net.URLEncoder.encode(id, "UTF-8") + "/ban", JSONObject().put("reason", reason))
+    suspend fun adminUnbanTelemetry(id: String): JSONObject = postJson("/api/admin/desktop-clients/" + java.net.URLEncoder.encode(id, "UTF-8") + "/unban")
+    suspend fun getVpnMaintenance(): Maintenance { val o = getJson("/api/maintenance"); return Maintenance.fromJson(o.optJSONObject("vpn_maintenance") ?: JSONObject()) }
+    suspend fun adminSetVpnMaintenance(enabled: Boolean, message: String): JSONObject = postJson("/api/admin/vpn-maintenance", JSONObject().put("enabled", enabled).put("message", message))
     suspend fun adminSuiSnapshot(): SuiSnapshot = SuiSnapshot.fromJson(getJson("/api/admin/sui/snapshot"))
     suspend fun adminSuiConfigs(id: Long, inboundIDs: List<Long>): JSONObject = postJson("/api/admin/sui/clients/" + id + "/configs", JSONObject().put("inbound_ids", JSONArray(inboundIDs)))
     suspend fun adminSuiAccess(): SuiPanelAccess = SuiPanelAccess.fromJson(getJson("/api/admin/sui/access"))

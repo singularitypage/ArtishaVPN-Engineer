@@ -285,6 +285,9 @@ data class SupportTicketList(val tickets: List<SupportTicketSummary>, val counts
 }
 
 
+data class TelemetryUsageBucket(val at: Long, val samples: Int, val connected: Int)
+data class TelemetryEvent(val at: Long, val kind: String, val text: String)
+
 data class TelemetryClient(
     val id: String, val platform: String, val hostname: String, val os: String, val ip: String,
     val version: String, val mode: String, val phase: String, val profile: String,
@@ -292,17 +295,34 @@ data class TelemetryClient(
     val configProtocol: String, val configSubscription: String,
     val lastSeen: Long, val firstSeen: Long, val online: Boolean, val ago: Long,
     val logBytes: Int, val logsAt: Long, val logs: String = "",
+    val hardwareId: String = "", val deviceModel: String = "", val androidVersion: String = "",
+    val androidSdk: Int = 0, val buildNumber: String = "", val lastAlertAt: Long = 0L,
+    val alertCount: Int = 0, val banned: Boolean = false, val banReason: String = "",
+    val history: List<TelemetryUsageBucket> = emptyList(), val events: List<TelemetryEvent> = emptyList(),
 ) {
     val isMobile: Boolean get() = platform == "mobile"
     val originLabel: String get() = when (configOrigin) { "own" -> "СВОЙ КОНФИГ"; "third_party" -> "СТОРОННИЙ КОНФИГ"; else -> "ИСТОЧНИК НЕИЗВЕСТЕН" }
     companion object {
-        fun fromJson(o: JSONObject): TelemetryClient = TelemetryClient(
-            o.s("id"), o.s("platform"), o.s("hostname"), o.s("os"), o.s("ip"), o.s("version"),
-            o.s("mode"), o.s("phase"), o.s("profile"), o.bool("connected"), o.s("config_origin"),
-            o.s("config_server"), o.s("config_protocol"), o.s("config_subscription"),
-            o.optLong("last_seen"), o.optLong("first_seen"), o.bool("online"), o.optLong("ago"),
-            o.optInt("log_bytes"), o.optLong("logs_at"), o.s("logs"),
-        )
+        fun fromJson(o: JSONObject): TelemetryClient {
+            val hist = mutableListOf<TelemetryUsageBucket>()
+            o.optJSONArray("history")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { h ->
+                hist.add(TelemetryUsageBucket(h.optLong("at"), h.optInt("samples"), h.optInt("connected")))
+            } }
+            val events = mutableListOf<TelemetryEvent>()
+            o.optJSONArray("events")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { e ->
+                events.add(TelemetryEvent(e.optLong("at"), e.s("kind"), e.s("text")))
+            } }
+            return TelemetryClient(
+                o.s("id"), o.s("platform"), o.s("hostname"), o.s("os"), o.s("ip"), o.s("version"),
+                o.s("mode"), o.s("phase"), o.s("profile"), o.bool("connected"), o.s("config_origin"),
+                o.s("config_server"), o.s("config_protocol"), o.s("config_subscription"),
+                o.optLong("last_seen"), o.optLong("first_seen"), o.bool("online"), o.optLong("ago"),
+                o.optInt("log_bytes"), o.optLong("logs_at"), o.s("logs"),
+                o.s("hardware_id"), o.s("device_model"), o.s("android_version"), o.optInt("android_sdk"),
+                o.s("build_number"), o.optLong("last_alert_at"), o.optInt("alert_count"), o.bool("banned"),
+                o.s("ban_reason"), hist, events,
+            )
+        }
     }
 }
 

@@ -171,7 +171,13 @@ fun AdminRoot(state: AppState) {
     var busy by remember { mutableStateOf(false) }; var err by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onClose) {
         GlassCard(color = Color(0xFF0C1E32), line = Ab.lineBright) {
-            Text("Лимиты пользователя", style = MaterialTheme.typography.titleLarge); Text(user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp))
+            Text("Тариф и лимиты пользователя", style = MaterialTheme.typography.titleLarge); Text(user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Лайт" to "500", "Плюс" to "1000", "Премиум" to "9999").forEach { (name, value) ->
+                    SecondaryButton(name, modifier = Modifier.weight(1f), onClick = { gb = value; days = "30" })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             AppField(gb, { gb = it.filter { c -> c.isDigit() } }, "Трафик, ГБ", keyboardType = KeyboardType.Number); Spacer(Modifier.height(8.dp)); AppField(days, { days = it.filter { c -> c.isDigit() } }, "Срок, дней от сегодня (0 = бессрочно)", keyboardType = KeyboardType.Number)
             Spacer(Modifier.height(6.dp)); Text("Новые лимиты применяются и к S-UI-клиенту, и к профилю.", color = Ab.muted, style = MaterialTheme.typography.bodySmall); err?.let { Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }; Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SecondaryButton("Отмена", modifier = Modifier.weight(1f), onClick = onClose); SecondaryButton(if (busy) "Сохраняем…" else "Сохранить", modifier = Modifier.weight(1f), color = Ab.accent, onClick = { val p = gb.toLongOrNull(); val d = days.toLongOrNull(); if (p == null || p !in 1..1000000 || d == null || d < 0) { err = "Проверь значения полей"; return@SecondaryButton }; scope.launch { busy = true; err = null; try { val exp = if (d == 0L) 0L else System.currentTimeMillis() / 1000 + d * 86400; state.api.adminPost("/api/admin/users/" + user.id + "/limits", JSONObject().put("plan_gb", p).put("expires_at", exp)); state.loadAdmin(); state.toast("Лимиты сохранены"); onClose() } catch (e: ApiException) { err = e.message } catch (t: Throwable) { err = t.message } finally { busy = false } } }) }

@@ -14,6 +14,7 @@ import com.artisha.engineer.data.AppNotification
 import com.artisha.engineer.data.ApiClient
 import com.artisha.engineer.data.ApiException
 import com.artisha.engineer.data.AuthMethods
+import com.artisha.engineer.data.Maintenance
 import com.artisha.engineer.data.MePayload
 import com.artisha.engineer.data.MonitorPayload
 import com.artisha.engineer.data.ServiceStatus
@@ -55,6 +56,7 @@ class AppState(val context: Context) {
     var adminTelemetryDetail by mutableStateOf<TelemetryClient?>(null)
     var adminTelemetryError by mutableStateOf<String?>(null)
     var adminTelemetryLoading by mutableStateOf(false)
+    var adminVpnMaintenance by mutableStateOf<Maintenance?>(null)
     var adminSupportTickets by mutableStateOf<List<SupportTicketSummary>>(emptyList())
     var adminSupportCounts by mutableStateOf(com.artisha.engineer.data.SupportCounts())
     var adminSupportDetail by mutableStateOf<SupportTicketDetail?>(null)
@@ -71,6 +73,7 @@ class AppState(val context: Context) {
     var notificationLoaded by mutableStateOf(false)
     private val deferredNotificationIds = mutableSetOf<Long>()
     private val notificationPollMutex = Mutex()
+    private val meReloadMutex = Mutex()
     /** Test seam: lets unit tests supply notification snapshots without the network. */
     internal var notificationFeedLoader: (suspend () -> com.artisha.engineer.data.NotificationFeed)? = null
     var previewNoNetwork by mutableStateOf(false)
@@ -97,9 +100,20 @@ class AppState(val context: Context) {
         }
     }
 
-    suspend fun reloadMe(): Boolean {
-        if (previewNoNetwork) return true
-        return try { me = api.getMe(); lastError = null; true }
+    suspend fun reloadMe(): Boolean = meReloadMutex.withLock {
+        if (previewNoNetwork) return@withLock true
+        try { me = api.getMe(); lastError = null; true }
+        catch (_: UnauthorizedException) { me = null; false }
+        catch (t: Throwable) { lastError = msg(t); false }
+    }
+
+    /**
+     * Rotation replaces the S-UI client and its subscription URL. Serialize it with the
+     * periodic /api/me refresh so an older response cannot overwrite the newly issued key.
+     */
+    suspend fun regenerateKey(): Boolean = meReloadMutex.withLock {
+        if (previewNoNetwork) return@withLock false
+        try { me = api.regenerateKey(); lastError = null; true }
         catch (_: UnauthorizedException) { me = null; false }
         catch (t: Throwable) { lastError = msg(t); false }
     }
@@ -185,6 +199,18 @@ class AppState(val context: Context) {
         return try { adminTelemetry = api.adminTelemetryClients(); adminTelemetryError = null; true }
         catch (t: Throwable) { adminTelemetryError = msg(t); false }
         finally { if (!quiet) adminTelemetryLoading = false }
+    }
+    suspend fun loadAdminVpnMaintenance() {
+        if (previewNoNetwork) return
+        try { adminVpnMaintenance = api.getVpnMaintenance() } catch (_: Throwable) {}
+    }
+    suspend fun banAdminTelemetry(id: String, reason: String): Boolean {
+        return try { api.adminBanTelemetry(id, reason); adminTelemetryDetail = api.adminTelemetryClient(id); loadAdminTelemetry(true); toast("Устройство заблокировано"); true }
+        catch (t: Throwable) { toast(msg(t)); false }
+    }
+    suspend fun unbanAdminTelemetry(id: String): Boolean {
+        return try { api.adminUnbanTelemetry(id); adminTelemetryDetail = api.adminTelemetryClient(id); loadAdminTelemetry(true); toast("Устройство разблокировано"); true }
+        catch (t: Throwable) { toast(msg(t)); false }
     }
     suspend fun loadAdminTelemetryDetail(id: String, quiet: Boolean = false) {
         if (previewNoNetwork) return

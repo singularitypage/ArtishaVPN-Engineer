@@ -40,6 +40,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.artisha.engineer.AppState
 import com.artisha.engineer.BuildConfig
 import com.artisha.engineer.data.ApiException
@@ -50,6 +53,8 @@ import com.artisha.engineer.data.UserDto
 import com.artisha.engineer.ota.AppUpdater
 import com.artisha.engineer.ota.OtaPhase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -84,7 +89,18 @@ fun MainShell(state: AppState) {
     }
     if (tab !in tabs.indices) tab = 0
     LaunchedEffect(state.adminSupportOpenId) { if (state.adminSupportOpenId != null) { val idx = tabs.indexOfFirst { it.label == "Админ" }; if (idx >= 0) tab = idx } }
-    LaunchedEffect(Unit) { state.reloadMe() }
+    // A key can be reissued in S-UI (or the S-UI client recreated) while Engineer is
+    // already open. Refresh /api/me on every foreground resume and every 15 seconds
+    // while visible, so the key, QR and subscription link never stay on the old token.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, user.id) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                state.reloadMe()
+                delay(15_000)
+            }
+        }
+    }
     Scaffold(containerColor = Ab.bg, bottomBar = {
         NavigationBar(containerColor = Ab.surface, tonalElevation = 0.dp) {
             tabs.forEachIndexed { i, t -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { if (t.label == "Уведомления" && state.notificationUnread > 0) BadgedBox(badge = { Badge(containerColor = Ab.red, contentColor = Color(0xFF1B0609)) { Text(if (state.notificationUnread > 99) "99+" else state.notificationUnread.toString(), fontSize = 9.sp) } }) { Icon(t.icon, null, modifier = Modifier.size(22.dp)) } else Icon(t.icon, null, modifier = Modifier.size(22.dp)) }, label = { Text(t.label, fontSize = if (t.label == "Уведомления") 9.5.sp else 10.5.sp, fontWeight = FontWeight.SemiBold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Ab.accent, selectedTextColor = Ab.accent, indicatorColor = Ab.accent.copy(alpha = 0.14f), unselectedIconColor = Ab.dim, unselectedTextColor = Ab.muted)) }
@@ -152,13 +168,13 @@ fun KeyScreen(state: AppState) {
     var qrError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var confirmRotate by remember { mutableStateOf(false) }
-    LaunchedEffect(key?.id) {
+    LaunchedEffect(key?.id, key?.subscriptionUrl) {
         qr = null; qrError = null
         if (key != null) { try { val bytes = state.api.getBytes("/api/qr?kind=subscription"); qr = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() } catch (t: Throwable) { qrError = t.message } }
     }
     fun copy(sub: String) { clipboard.setText(AnnotatedString(sub)); state.toast("Скопировано") }
     fun share(sub: String) { val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, sub) }; ctx.startActivity(Intent.createChooser(i, "Поделиться подпиской")) }
-    if (confirmRotate) ConfirmDialog("Перевыпустить ключ?", "Старый ключ будет удалён из S-UI. Все устройства нужно будет подключить заново по новой ссылке. Лимиты и срок действия сохранятся.", "Перевыпустить", danger = true, onDismiss = { confirmRotate = false }, onConfirm = { confirmRotate = false; scope.launch { busy = true; try { state.me = state.api.regenerateKey(); state.toast("Новый ключ выпущен") } catch (e: ApiException) { state.toast(e.message) } catch (t: Throwable) { state.toast(t.message ?: "Ошибка") } finally { busy = false } } })
+    if (confirmRotate) ConfirmDialog("Перевыпустить ключ?", "Старый ключ будет удалён из S-UI. Все устройства нужно будет подключить заново по новой ссылке. Лимиты и срок действия сохранятся.", "Перевыпустить", danger = true, onDismiss = { confirmRotate = false }, onConfirm = { confirmRotate = false; scope.launch { busy = true; val ok = state.regenerateKey(); busy = false; state.toast(if (ok) "Новый ключ выпущен" else state.lastError ?: "Не удалось перевыпустить ключ") } })
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("МОЙ КЛЮЧ"); Text("Подключение", style = MaterialTheme.typography.displayMedium) }; AvatarImage(state, me.user.avatarUrl, me.user.displayName, 42.dp) } }
         if (key == null) {

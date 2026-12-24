@@ -34,7 +34,7 @@ fun SuiPanelScreen(state: AppState) {
     AppBackground {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Eyebrow("S-UI · АДМИН-ПАНЕЛЬ", Ab.accent); Text("Полный доступ · автовход выполнен", style = MaterialTheme.typography.titleMedium, color = Ab.ink) }
+                Column(Modifier.weight(1f)) { Eyebrow("S-UI · АДМИН-ПАНЕЛЬ", Ab.accent) }
                 TinyIconButton(Icons.Rounded.Refresh, { webView?.reload() }, tint = Ab.accent, contentDescription = "Обновить S-UI")
                 TinyIconButton(Icons.Rounded.Close, { state.closeSuiPanel() }, contentDescription = "Закрыть S-UI")
             }
