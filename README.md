@@ -4,12 +4,18 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.7.3 (versionCode 11)
+- **Версия:** 1.8.0 (versionCode 12)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
 - **Подпись:** release-ключ ArtishaVPN (RSA-4096, APK Signature Scheme v2)
 - **OTA:** GitHub Releases → latest.json → APK с проверкой размера, SHA-256, package, versionCode и сертификата
+
+## Клиенты и логи (v1.8.0)
+
+- В панели появился раздел **«Клиенты»**: онлайн-устройства Artisha Connect (Android и ПК), IP, ОС, версия, статус VPN, выбранный конфиг и его происхождение — **СВОЙ** (artishavpn.hopto.org) или **СТОРОННИЙ**.
+- Кнопка **«Открыть лог»** показывает журнал, который пользователь отправил кнопкой «Отправить лог разработчику» в мобильном приложении.
+- Обновление каждые 3 секунды, автоочистка через 3 дня и ручное удаление клиента/лога из Engineer.
 
 ## Возможности
 

@@ -22,6 +22,8 @@ import com.artisha.engineer.data.SuiSnapshot
 import com.artisha.engineer.data.SupportTicketDetail
 import com.artisha.engineer.data.SupportTicketList
 import com.artisha.engineer.data.SupportTicketSummary
+import com.artisha.engineer.data.TelemetryClient
+import com.artisha.engineer.data.TelemetryList
 import com.artisha.engineer.data.UnauthorizedException
 import com.artisha.engineer.ota.AppUpdater
 import java.net.URLEncoder
@@ -49,6 +51,10 @@ class AppState(val context: Context) {
     var adminError by mutableStateOf<String?>(null)
     var adminSui by mutableStateOf<SuiSnapshot?>(null)
     var adminSuiError by mutableStateOf<String?>(null)
+    var adminTelemetry by mutableStateOf<TelemetryList?>(null)
+    var adminTelemetryDetail by mutableStateOf<TelemetryClient?>(null)
+    var adminTelemetryError by mutableStateOf<String?>(null)
+    var adminTelemetryLoading by mutableStateOf(false)
     var adminSupportTickets by mutableStateOf<List<SupportTicketSummary>>(emptyList())
     var adminSupportCounts by mutableStateOf(com.artisha.engineer.data.SupportCounts())
     var adminSupportDetail by mutableStateOf<SupportTicketDetail?>(null)
@@ -172,6 +178,25 @@ class AppState(val context: Context) {
         if (previewNoNetwork) return
         try { adminSui = api.adminSuiSnapshot(); adminSuiError = null }
         catch (t: Throwable) { adminSuiError = msg(t) }
+    }
+    suspend fun loadAdminTelemetry(quiet: Boolean = false): Boolean {
+        if (previewNoNetwork) return true
+        if (!quiet) adminTelemetryLoading = true
+        return try { adminTelemetry = api.adminTelemetryClients(); adminTelemetryError = null; true }
+        catch (t: Throwable) { adminTelemetryError = msg(t); false }
+        finally { if (!quiet) adminTelemetryLoading = false }
+    }
+    suspend fun loadAdminTelemetryDetail(id: String, quiet: Boolean = false) {
+        if (previewNoNetwork) return
+        try { adminTelemetryDetail = api.adminTelemetryClient(id); adminTelemetryError = null }
+        catch (t: Throwable) { if (!quiet) adminTelemetryError = msg(t) }
+    }
+    suspend fun deleteAdminTelemetry(id: String): Boolean {
+        return try {
+            api.adminDeleteTelemetry(id)
+            if (adminTelemetryDetail?.id == id) adminTelemetryDetail = null
+            loadAdminTelemetry(true); toast("Клиент и его лог удалены"); true
+        } catch (t: Throwable) { toast(msg(t)); false }
     }
     suspend fun loadAdminSupport(quiet: Boolean = false): Boolean {
         if (previewNoNetwork) return true

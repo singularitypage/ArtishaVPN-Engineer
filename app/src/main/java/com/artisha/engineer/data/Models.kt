@@ -283,3 +283,37 @@ data class SupportTicketList(val tickets: List<SupportTicketSummary>, val counts
         }
     }
 }
+
+
+data class TelemetryClient(
+    val id: String, val platform: String, val hostname: String, val os: String, val ip: String,
+    val version: String, val mode: String, val phase: String, val profile: String,
+    val connected: Boolean, val configOrigin: String, val configServer: String,
+    val configProtocol: String, val configSubscription: String,
+    val lastSeen: Long, val firstSeen: Long, val online: Boolean, val ago: Long,
+    val logBytes: Int, val logsAt: Long, val logs: String = "",
+) {
+    val isMobile: Boolean get() = platform == "mobile"
+    val originLabel: String get() = when (configOrigin) { "own" -> "СВОЙ КОНФИГ"; "third_party" -> "СТОРОННИЙ КОНФИГ"; else -> "ИСТОЧНИК НЕИЗВЕСТЕН" }
+    companion object {
+        fun fromJson(o: JSONObject): TelemetryClient = TelemetryClient(
+            o.s("id"), o.s("platform"), o.s("hostname"), o.s("os"), o.s("ip"), o.s("version"),
+            o.s("mode"), o.s("phase"), o.s("profile"), o.bool("connected"), o.s("config_origin"),
+            o.s("config_server"), o.s("config_protocol"), o.s("config_subscription"),
+            o.optLong("last_seen"), o.optLong("first_seen"), o.bool("online"), o.optLong("ago"),
+            o.optInt("log_bytes"), o.optLong("logs_at"), o.s("logs"),
+        )
+    }
+}
+
+data class TelemetryList(
+    val total: Int, val online: Int, val connected: Int, val retentionDays: Int, val now: Long, val clients: List<TelemetryClient>,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): TelemetryList {
+            val list = mutableListOf<TelemetryClient>()
+            o.optJSONArray("clients")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { list.add(TelemetryClient.fromJson(it)) } }
+            return TelemetryList(o.optInt("total"), o.optInt("online"), o.optInt("connected"), o.optInt("retention_days", 3), o.optLong("now"), list)
+        }
+    }
+}

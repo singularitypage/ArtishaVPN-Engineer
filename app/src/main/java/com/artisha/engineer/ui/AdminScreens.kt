@@ -42,18 +42,18 @@ import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.ceil
 
-private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Sui("S-UI", Icons.Rounded.Dns), Support("Поддержка", Icons.Rounded.SupportAgent), Banner("Баннер", Icons.Rounded.NotificationsActive) }
+private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Sui("S-UI", Icons.Rounded.Dns), Support("Поддержка", Icons.Rounded.SupportAgent), Banner("Баннер", Icons.Rounded.NotificationsActive), Devices("Клиенты", Icons.Rounded.Devices) }
 
 @Composable
 fun AdminRoot(state: AppState) {
     val scope = rememberCoroutineScope()
     var section by rememberSaveable { mutableIntStateOf(0) }
     var lastRefresh by remember { mutableStateOf(0L) }
-    LaunchedEffect(Unit) { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); lastRefresh = System.currentTimeMillis() }
+    LaunchedEffect(Unit) { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); state.loadAdminTelemetry(); lastRefresh = System.currentTimeMillis() }
     LaunchedEffect(state.adminSupportOpenId) { if (state.adminSupportOpenId != null) section = AdminSection.Support.ordinal }
-    LaunchedEffect(section) { if (AdminSection.entries[section] == AdminSection.Sui) state.loadAdminSui(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport() }
+    LaunchedEffect(section) { if (AdminSection.entries[section] == AdminSection.Sui) state.loadAdminSui(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport(); if (AdminSection.entries[section] == AdminSection.Devices) state.loadAdminTelemetry() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); state.loadAdminTelemetry(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
         Spacer(Modifier.height(4.dp)); Text("Пользователи, ключи, приглашения и живое состояние S-UI.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(14.dp))
         Spacer(Modifier.height(12.dp)); SecondaryButton(if (state.suiPanelLoading) "Открываем S-UI панель…" else "Открыть S-UI панель", icon = Icons.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(), enabled = !state.suiPanelLoading, onClick = { scope.launch { state.openSuiPanel() } })
@@ -68,6 +68,7 @@ fun AdminRoot(state: AppState) {
             AdminSection.Sui -> AdminSuiSection(state, scope)
             AdminSection.Support -> AdminSupportSection(state, scope)
             AdminSection.Banner -> AdminBannerSection(state, scope)
+            AdminSection.Devices -> AdminTelemetrySection(state, scope)
         }
         Spacer(Modifier.height(30.dp))
     }
