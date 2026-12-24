@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class AppState(val context: Context) {
     val api = ApiClient(context)
@@ -61,7 +63,10 @@ class AppState(val context: Context) {
     var notificationUnread by mutableStateOf(0)
     var accessRequestNotification by mutableStateOf<AppNotification?>(null)
     var notificationLoaded by mutableStateOf(false)
-    private val dismissedNotificationIds = mutableSetOf<Long>()
+    private val deferredNotificationIds = mutableSetOf<Long>()
+    private val notificationPollMutex = Mutex()
+    /** Test seam: lets unit tests supply notification snapshots without the network. */
+    internal var notificationFeedLoader: (suspend () -> com.artisha.engineer.data.NotificationFeed)? = null
     var previewNoNetwork by mutableStateOf(false)
     var googleWebOpen by mutableStateOf(false)
     var googleWebInvite by mutableStateOf("")
@@ -210,24 +215,40 @@ class AppState(val context: Context) {
 
     suspend fun pollNotifications() {
         if (previewNoNetwork || me == null) return
-        try {
-            val feed = api.notifications()
-            notifications = feed.items
-            notificationUnread = feed.unread
-            notificationLoaded = true
-            accessRequestNotification?.let { current ->
-                val fresh = feed.items.firstOrNull { it.id == current.id }
-                if (fresh == null || fresh.read || fresh.stale) accessRequestNotification = null
+        // The periodic loop, "Обновить", "Прочитать все" and approval completion may all call
+        // this. Serialising the whole fetch+apply prevents a slower old reply from arriving after
+        // a newer one and resetting the notifications (which used to close the approval dialog).
+        notificationPollMutex.withLock {
+            if (previewNoNetwork || me == null) return@withLock
+            try {
+                val feed = notificationFeedLoader?.invoke() ?: api.notifications()
+                applyNotificationFeed(feed)
+            } catch (_: UnauthorizedException) { me = null }
+            catch (_: Throwable) {}
+        }
+    }
+
+    /**
+     * Applies one complete server snapshot. An open approval prompt is never cleared by a
+     * poll: only a successful real decision ("Позже"/approve/reject) may close it. If another
+     * administrator already processed the request, the dialog stays visible in a read-only
+     * "already processed" state instead of silently vanishing before the admin can read it.
+     */
+    internal fun applyNotificationFeed(feed: com.artisha.engineer.data.NotificationFeed) {
+        notifications = feed.items
+        notificationUnread = feed.unread
+        notificationLoaded = true
+        val current = accessRequestNotification
+        if (current != null) {
+            feed.items.firstOrNull { it.id == current.id }?.let { fresh ->
+                accessRequestNotification = fresh
             }
-            if (accessRequestNotification == null) {
-                val candidate = feed.items.firstOrNull { it.kind == "access_request" && !it.read && !it.stale && it.dataUserId != null && !dismissedNotificationIds.contains(it.id) }
-                if (candidate != null) {
-                    dismissedNotificationIds.add(candidate.id)
-                    accessRequestNotification = candidate
-                }
+        } else {
+            val candidate = feed.items.firstOrNull {
+                it.kind == "access_request" && !it.read && !it.stale && it.dataUserId != null && !deferredNotificationIds.contains(it.id)
             }
-        } catch (_: UnauthorizedException) { me = null }
-        catch (_: Throwable) {}
+            if (candidate != null) accessRequestNotification = candidate
+        }
     }
     suspend fun pollPendingState() {
         if (previewNoNetwork || me == null) return
@@ -242,7 +263,7 @@ class AppState(val context: Context) {
     suspend fun clearAllNotifications() {
         try {
             api.deleteAllNotifications()
-            notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; dismissedNotificationIds.clear()
+            notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; deferredNotificationIds.clear()
             toast("Все уведомления удалены")
         } catch (_: UnauthorizedException) { me = null }
         catch (t: Throwable) { toast(msg(t)) }
@@ -266,12 +287,23 @@ class AppState(val context: Context) {
     }
     suspend fun deferAccessRequest() {
         val n = accessRequestNotification ?: return
-        if (!n.read) markNotificationRead(n.id)
+        // "Позже" must be reversible: keep it unread in the notification centre so the card can
+        // reopen the approval prompt. Previously a stray outside tap marked it read and it was
+        // never shown again.
+        deferredNotificationIds.add(n.id)
         accessRequestNotification = null
+    }
+
+    /** Reopens an actionable access request from the notification centre (after "Позже"). */
+    fun reopenAccessRequest(n: AppNotification) {
+        if (n.kind != "access_request" || n.stale || n.dataUserId == null) return
+        deferredNotificationIds.remove(n.id)
+        accessRequestNotification = n
     }
     suspend fun completeAccessRequest(n: AppNotification) {
         if (!n.read) markNotificationRead(n.id)
         notifications = notifications.map { if (it.id == n.id) it.copy(read = true) else it }
+        deferredNotificationIds.add(n.id)
         accessRequestNotification = null
         if (adminOverview != null) loadAdmin()
         pollNotifications()
@@ -280,6 +312,6 @@ class AppState(val context: Context) {
         try { api.logout() } catch (_: Throwable) {}
         me = null; adminOverview = null; adminLive = null; authNotice = null
         adminSupportTickets = emptyList(); adminSupportDetail = null; adminSupportCounts = com.artisha.engineer.data.SupportCounts(); adminSupportError = null; adminSupportOpenId = null
-        notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; notificationLoaded = false; dismissedNotificationIds.clear()
+        notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; notificationLoaded = false; deferredNotificationIds.clear()
     }
 }

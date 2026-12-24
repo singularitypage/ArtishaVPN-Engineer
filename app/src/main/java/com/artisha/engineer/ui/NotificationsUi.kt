@@ -44,6 +44,7 @@ fun AccessRequestDialog(state: AppState) {
     var issuedCode by remember(n.id) { mutableStateOf<String?>(null) }
     var issuedExpiry by remember(n.id) { mutableStateOf(0L) }
     val uid = n.dataUserId
+    val stale = n.stale
 
     fun complete() { scope.launch { busy = true; try { state.completeAccessRequest(n) } finally { busy = false } } }
 
@@ -52,11 +53,11 @@ fun AccessRequestDialog(state: AppState) {
             GlassCard(Modifier.fillMaxWidth(), color = Color(0xFF0C1E32), line = Ab.accent.copy(alpha = 0.55f), padding = 18.dp) {
                 Column(Modifier.heightIn(max = 720.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Eyebrow("// ДОСТУП · НОВАЯ ЗАЯВКА", Ab.accent); Spacer(Modifier.weight(1f)); Pill("NEW", Ab.accent)
+                        Eyebrow("// ДОСТУП · НОВАЯ ЗАЯВКА", Ab.accent); Spacer(Modifier.weight(1f)); Pill(if (stale) "ЗАКРЫТА" else "NEW", if (stale) Ab.dim else Ab.accent)
                     }
                     Spacer(Modifier.height(14.dp)); IconTile(Icons.Rounded.HowToReg, Ab.accent, 62.dp); Spacer(Modifier.height(8.dp))
-                    Text(if (issuedCode == null) "Новая заявка на доступ" else "Код доступа готов", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, color = Ab.ink)
-                    Spacer(Modifier.height(5.dp)); Text(if (issuedCode == null) "Пользователь заполнил анкету и ждёт решения." else "Передай этот одноразовый код пользователю.", color = Ab.soft, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                    Text(if (issuedCode != null) "Код доступа готов" else if (stale) "Заявка уже обработана" else "Новая заявка на доступ", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, color = Ab.ink)
+                    Spacer(Modifier.height(5.dp)); Text(if (issuedCode != null) "Передай этот одноразовый код пользователю." else if (stale) "Запрос уже обработан другим администратором — повторное решение не требуется." else "Пользователь заполнил анкету и ждёт решения.", color = Ab.soft, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(13.dp))
                     GlassCard(padding = 13.dp, color = Ab.bg.copy(alpha = 0.55f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -66,7 +67,12 @@ fun AccessRequestDialog(state: AppState) {
                         }
                     }
                     Spacer(Modifier.height(10.dp)); Text(n.body, color = Ab.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                    if (issuedCode != null) {
+                    if (stale && issuedCode == null) {
+                        Spacer(Modifier.height(13.dp)); GlassCard(color = Ab.mixGreen.copy(alpha = 0.5f), line = Ab.line, padding = 13.dp) {
+                            Text("Заявка уже неактуальна: другой администратор уже обработал её или доступ уже выдан. Повторно одобрять не нужно — данные аккаунта не изменятся.", color = Ab.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        }
+                        Spacer(Modifier.height(15.dp)); PrimaryButton("Понятно", icon = Icons.Rounded.Check, modifier = Modifier.fillMaxWidth(), enabled = !busy, loading = busy, onClick = { scope.launch { busy = true; try { state.deferAccessRequest() } finally { busy = false } } })
+                    } else if (issuedCode != null) {
                         Spacer(Modifier.height(12.dp)); GlassCard(color = Ab.mixGreen, line = Ab.green.copy(alpha = 0.3f), padding = 14.dp) {
                             Eyebrow("КОД ДОСТУПА", Ab.green); Text(issuedCode ?: "", style = MaterialTheme.typography.displaySmall, color = Ab.green, letterSpacing = 3.sp)
                             Text("Действует до " + dateTime(issuedExpiry), color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(7.dp))
@@ -110,7 +116,7 @@ fun NotificationsScreen(state: AppState) {
         }
         if (items.isNotEmpty()) SecondaryButton("Удалить все", icon = Icons.Rounded.DeleteSweep, modifier = Modifier.fillMaxWidth(), onClick = { confirmClear = true })
         if (items.isEmpty()) { GlassCard { Text("Пока нет уведомлений", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(5.dp)); Text("Здесь появятся заявки на доступ, одобрения, лимиты и другие события аккаунта.", color = Ab.muted, style = MaterialTheme.typography.bodySmall) } }
-        items.forEach { n -> NotificationCard(state, n) { scope.launch { if (n.stale) { state.toast("Уведомление неактуально — событие уже обработано.") } else { if (!n.read) state.markNotificationRead(n.id); if (n.kind.startsWith("support_") && n.dataTicketId != null && state.me?.user?.isAdmin == true) state.adminSupportOpenId = n.dataTicketId } } } }
+        items.forEach { n -> NotificationCard(state, n) { scope.launch { if (n.stale) { state.toast("Уведомление неактуально — событие уже обработано.") } else if (n.kind == "access_request" && n.dataUserId != null) { state.reopenAccessRequest(n) } else { if (!n.read) state.markNotificationRead(n.id); if (n.kind.startsWith("support_") && n.dataTicketId != null && state.me?.user?.isAdmin == true) state.adminSupportOpenId = n.dataTicketId } } } }
         if (confirmClear) ConfirmDialog("Удалить все уведомления?", "Все уведомления будут удалены без возможности восстановления.", "Удалить", { confirmClear = false; scope.launch { state.clearAllNotifications() } }, { confirmClear = false }, danger = true)
         Spacer(Modifier.height(8.dp)); Text("Чтобы системные push-уведомления были видны, разреши уведомления для ArtishaVPN Engineer в настройках Android.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }

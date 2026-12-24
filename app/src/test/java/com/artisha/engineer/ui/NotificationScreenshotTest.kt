@@ -19,7 +19,19 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.artisha.engineer.AppState
 import com.artisha.engineer.data.AppNotification
+import com.artisha.engineer.data.MePayload
+import com.artisha.engineer.data.NotificationFeed
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,5 +80,61 @@ class NotificationScreenshotTest {
         composeRule.onNodeWithText("Одобрить без кода").assertIsDisplayed()
         composeRule.onNodeWithText("Одобрить и выдать код").assertIsDisplayed()
         composeRule.onNodeWithText("Отклонить заявку").assertIsDisplayed()
+    }
+
+    @Test fun laterKeepsTheRequestUnreadAndReopenable() {
+        val s = state(); val n = request()
+        s.notifications = listOf(n); s.notificationUnread = 1; s.accessRequestNotification = n
+        runBlocking { s.deferAccessRequest() }
+        assertNull(s.accessRequestNotification)
+        assertFalse("Deferring must not mark the server notification read", s.notifications.single().read)
+        assertEquals(1, s.notificationUnread)
+        s.reopenAccessRequest(n)
+        assertEquals(n.id, s.accessRequestNotification?.id)
+    }
+
+    @Test fun pollCannotSilentlyCloseAnOpenRequest() {
+        val s = state(); val n = request(); s.accessRequestNotification = n
+        // Another device marking it read, or a pagination gap, must not close the dialog.
+        s.applyNotificationFeed(NotificationFeed(listOf(n.copy(read = true)), 0, n.id))
+        assertEquals(n.id, s.accessRequestNotification?.id)
+        s.applyNotificationFeed(NotificationFeed(emptyList(), 0, n.id))
+        assertEquals(n.id, s.accessRequestNotification?.id)
+        // A genuinely resolved request stays visible in read-only state instead of vanishing.
+        s.applyNotificationFeed(NotificationFeed(listOf(n.copy(stale = true)), 0, n.id))
+        assertTrue(s.accessRequestNotification?.stale == true)
+    }
+
+    @Test fun concurrentPollsAreSerializedAndOldFeedCannotEraseNewRequest() {
+        val s = state(); s.previewNoNetwork = false
+        s.me = MePayload.fromJson(JSONObject("""{"user":{"id":1,"email":"admin@example.test","role":"admin","status":"active"},"access_state":"active"}"""))
+        val n = request()
+        val oldStarted = CompletableDeferred<Unit>()
+        val releaseOld = CompletableDeferred<Unit>()
+        var calls = 0
+        s.notificationFeedLoader = {
+            if (++calls == 1) { oldStarted.complete(Unit); releaseOld.await(); NotificationFeed(emptyList(), 0, n.id - 1) }
+            else NotificationFeed(listOf(n), 1, n.id)
+        }
+        runBlocking {
+            val oldPoll = launch(Dispatchers.Default) { s.pollNotifications() }
+            oldStarted.await()
+            val freshPoll = launch(Dispatchers.Default) { s.pollNotifications() }
+            delay(100)
+            releaseOld.complete(Unit)
+            oldPoll.join(); freshPoll.join()
+        }
+        assertEquals(listOf(n.id), s.notifications.map { it.id })
+        assertEquals(1, s.notificationUnread)
+        assertEquals(n.id, s.accessRequestNotification?.id)
+    }
+
+    @Test fun staleAccessRequestDialogIsReadOnlyAndExplainsWhy() {
+        val s = state(); s.accessRequestNotification = request().copy(stale = true)
+        composeRule.setContent { ArtishaTheme { AppBackground { AccessRequestDialog(s) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Заявка уже обработана").assertIsDisplayed()
+        composeRule.onNodeWithText("Понятно").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Одобрить без кода").assertCountEquals(0)
     }
 }
