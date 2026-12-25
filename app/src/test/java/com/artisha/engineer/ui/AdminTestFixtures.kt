@@ -4,10 +4,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.artisha.engineer.AppState
 import com.artisha.engineer.data.AdminCounts
+import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminOverview
 import com.artisha.engineer.data.AdminUser
+import com.artisha.engineer.data.AuditEntry
+import com.artisha.engineer.data.CoreInfo
 import com.artisha.engineer.data.Invitation
+import com.artisha.engineer.data.Maintenance
 import com.artisha.engineer.data.PlanInfo
+import com.artisha.engineer.data.Throughput
 import com.artisha.engineer.data.UserDto
 import com.artisha.engineer.data.defaultPlanCatalog
 
@@ -52,10 +57,19 @@ internal fun adminTestOverview(
     users: List<AdminUser>,
     plans: List<PlanInfo> = defaultPlanCatalog(),
     invitations: List<Invitation> = emptyList(),
+    audit: List<AuditEntry> = emptyList(),
+    counts: AdminCounts? = null,
 ): AdminOverview = AdminOverview(
     users = users, invitations = invitations,
-    counts = AdminCounts(users.size, users.count { it.base.status == "active" }, 0, 0, users.count { it.base.suiClientId != null }, invitations.size),
-    audit = emptyList(), nodeOnline = true, coreApiOnline = true, plans = plans,
+    counts = counts ?: AdminCounts(users.size, users.count { it.base.status == "active" }, 0, 0, users.count { it.base.suiClientId != null }, invitations.size),
+    audit = audit, nodeOnline = true, coreApiOnline = true, plans = plans,
+)
+
+internal fun adminTestLive(active: Boolean = true): AdminLive = AdminLive(
+    active = active, systemd = "active",
+    core = CoreInfo("running", true, 18.4, 25.2, 520_000_000, 2_063_000_000, 42, 7, 148, 11500, 1.7, "1.5.11"),
+    throughput = Throughput(120000, 95000, 35171402524, 40541355131),
+    maintenance = Maintenance(false, ""),
 )
 
 internal fun adminTestState(): AppState {

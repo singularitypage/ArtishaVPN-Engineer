@@ -58,6 +58,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AdminTelemetrySection(state: AppState, scope: CoroutineScope) {
+    ProvideAdminSkin { AdminTelemetrySectionContent(state, scope) }
+}
+
+@Composable
+private fun AdminTelemetrySectionContent(state: AppState, scope: CoroutineScope) {
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf<TelemetryClient?>(null) }
     val list = state.adminTelemetry
@@ -85,7 +90,12 @@ fun AdminTelemetrySection(state: AppState, scope: CoroutineScope) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionLine("TELEMETRY · 3 ДНЯ", "Клиенты и логи") {
+        AdminSectionHeader(
+            kicker = "DESKTOP · LIVE-ЛОГИ",
+            code = "L3",
+            title = "Клиенты и логи",
+            description = "Кто запустил Artisha Connect прямо сейчас: IP-адрес, устройство, ОС, версия, статус VPN и какой конфиг используется — свой или сторонний. Логи хранятся 3 дня, старые записи удаляются автоматически.",
+        ) {
             TinyIconButton(Icons.Rounded.Refresh, {
                 scope.launch {
                     state.loadAdminTelemetry()
@@ -94,10 +104,6 @@ fun AdminTelemetrySection(state: AppState, scope: CoroutineScope) {
                 }
             }, tint = Ab.accent, contentDescription = "Обновить телеметрию")
         }
-        Text(
-            "Кто запустил Artisha Connect прямо сейчас: IP-адрес, устройство, ОС, версия, статус VPN и какой конфиг используется — свой или сторонний. Логи хранятся 3 дня, старые записи удаляются автоматически.",
-            color = Ab.muted, style = MaterialTheme.typography.bodySmall,
-        )
         state.adminTelemetryError?.let { ErrorBox(it) { scope.launch { state.loadAdminTelemetry() } } }
         GlassCard(Modifier.fillMaxWidth(), padding = 14.dp) {
             Text("Технические работы VPN", style = MaterialTheme.typography.titleMedium, color = Ab.ink)
@@ -122,9 +128,9 @@ fun AdminTelemetrySection(state: AppState, scope: CoroutineScope) {
 
         val t = list
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TelemetryStat("ВСЕГО", (t?.total ?: 0).toString(), Ab.accent, Modifier.weight(1f))
-            TelemetryStat("ОНЛАЙН", (t?.online ?: 0).toString(), Ab.green, Modifier.weight(1f))
-            TelemetryStat("С VPN", (t?.connected ?: 0).toString(), Ab.violet, Modifier.weight(1f))
+            MetricTile("Всего", (t?.total ?: 0).toString(), null, Adm.statAccent, Modifier.weight(1f))
+            MetricTile("Онлайн", (t?.online ?: 0).toString(), null, Adm.statGreen, Modifier.weight(1f))
+            MetricTile("С VPN", (t?.connected ?: 0).toString(), null, Adm.statViolet, Modifier.weight(1f))
         }
         if (state.adminTelemetryLoading && t == null) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Ab.accent) }
@@ -166,14 +172,6 @@ fun AdminTelemetrySection(state: AppState, scope: CoroutineScope) {
             onBan = { shown?.let { c -> scope.launch { state.banAdminTelemetry(c.id, "Нарушение правил использования сервиса") } } },
             onUnban = { shown?.let { c -> scope.launch { state.unbanAdminTelemetry(c.id) } } },
         )
-    }
-}
-
-@Composable
-private fun TelemetryStat(label: String, value: String, color: Color, modifier: Modifier) {
-    GlassCard(modifier, padding = 12.dp) {
-        Eyebrow(label, color)
-        Text(value, style = MaterialTheme.typography.headlineMedium, color = color, fontWeight = FontWeight.Bold)
     }
 }
 

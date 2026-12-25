@@ -50,6 +50,11 @@ private fun supportStatusTint(status: String): Color = when (status) { "open" ->
 
 @Composable
 fun AdminSupportSection(state: AppState, scope: CoroutineScope) {
+    ProvideAdminSkin { AdminSupportSectionContent(state, scope) }
+}
+
+@Composable
+private fun AdminSupportSectionContent(state: AppState, scope: CoroutineScope) {
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) { state.loadAdminSupport() }
     LaunchedEffect(state.adminSupportOpenId) { val id = state.adminSupportOpenId; if (id != null) { openId = id; state.adminSupportOpenId = null } }
@@ -82,15 +87,20 @@ fun AdminSupportSection(state: AppState, scope: CoroutineScope) {
 private fun AdminSupportList(state: AppState, scope: CoroutineScope, onOpen: (Long) -> Unit) {
     val counts = state.adminSupportCounts
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Eyebrow("ПОДДЕРЖКА · ТИКЕТЫ", Ab.accent2); Text("Очередь обращений", style = MaterialTheme.typography.headlineMedium) }
-            TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdminSupport() } }, tint = Ab.accent, contentDescription = "Обновить тикеты")
+        AdminSectionHeader(
+            kicker = "ПОДДЕРЖКА · ТИКЕТЫ",
+            code = "H1",
+            title = "Очередь обращений",
+            description = "Все тикеты видны с первого сообщения клиента. Ответы публикуются анонимно: «Саша» или «Женя» — Старший специалист.",
+        ) {
+            TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdminSupport() } }, tint = Adm.kicker, contentDescription = "Обновить тикеты")
         }
-        Text("Все тикеты видны с первого сообщения клиента. Ответы публикуются анонимно: «Саша» или «Женя» — Старший специалист.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         InfoBanner("Система тикетов поддержки сейчас тестируется. Ответы на обращения не гарантируются.", Icons.Rounded.SupportAgent)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            SupportCountChip("Всего", counts.total, Ab.soft); SupportCountChip("Ждут ответа", counts.open, Ab.amber)
-            SupportCountChip("Специалист", counts.escalated, Ab.accent2); SupportCountChip("Закрыто", counts.closed, Ab.muted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            SupportCountChip("Всего", counts.total, Adm.statAccent, Modifier.weight(1f))
+            SupportCountChip("Ждут ответа", counts.open, Adm.statAmber, Modifier.weight(1f))
+            SupportCountChip("Специалист", counts.escalated, Adm.statViolet, Modifier.weight(1f))
+            SupportCountChip("Закрыто", counts.closed, Adm.statSub, Modifier.weight(1f))
         }
         state.adminSupportError?.let { ErrorBox(it) { scope.launch { state.loadAdminSupport() } } }
         if (state.adminSupportLoading && state.adminSupportTickets.isEmpty()) LoadingBox()
@@ -102,10 +112,12 @@ private fun AdminSupportList(state: AppState, scope: CoroutineScope, onOpen: (Lo
     }
 }
 
-@Composable private fun SupportCountChip(label: String, value: Int, tint: Color) {
-    Column(Modifier.clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = 0.09f)).border(1.dp, tint.copy(alpha = 0.22f), RoundedCornerShape(13.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text(label.uppercase(), color = Ab.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-        Text(value.toString(), color = tint, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+@Composable private fun SupportCountChip(label: String, value: Int, tint: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(modifier.clip(shape).background(Brush.verticalGradient(listOf(Color(0xA0132740), Color(0x990C1D31)))).border(1.dp, Adm.line, shape).padding(horizontal = 7.dp, vertical = 9.dp)) {
+        Text(label.uppercase(), color = Adm.statLabel, fontSize = 8.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        Text(value.toString(), color = tint, fontSize = 20.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
     }
 }
 

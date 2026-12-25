@@ -10,9 +10,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import com.artisha.engineer.AppState
+import com.artisha.engineer.data.AdminCounts
+import com.artisha.engineer.data.AuditEntry
 import com.artisha.engineer.data.PlanInfo
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -95,5 +98,46 @@ class AdminPanelScreenshotTest {
         composeRule.onNodeWithText("Баннер").performClick()
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "20-admin-tabs-banner.png").absolutePath)
+    }
+
+    @Test fun adminOverviewAuditScreenshot() {
+        val state = adminWithUsers()
+        val nowSec = System.currentTimeMillis() / 1000
+        state.adminOverview = adminTestOverview(
+            users = state.adminOverview?.users.orEmpty(),
+            audit = listOf(
+                AuditEntry(nowSec - 120, 1, "access_code_issued", "user:3", ""),
+                AuditEntry(nowSec - 300, 1, "maintenance_enabled", "site:landing", ""),
+                AuditEntry(nowSec - 900, 1, "user_plan_changed", "user:2", ""),
+                AuditEntry(nowSec - 3600, 1, "invite_created", "invite:1", ""),
+            ),
+            counts = AdminCounts(5, 2, 2, 1, 4, 1),
+        )
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Приглашение создано").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "25-admin-overview-audit.png").absolutePath)
+    }
+
+    @Test fun adminLiveTabScreenshot() {
+        val state = adminWithUsers()
+        state.adminLive = adminTestLive()
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ADMIN_SECTION_TABS_TAG).performScrollToIndex(3)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Live").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Ядро и сеть прямо сейчас").assertExists()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "26-admin-live.png").absolutePath)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun adminOverviewOnNarrowPhoneScreenshot() {
+        val state = adminWithUsers()
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "27-admin-overview-360dp.png").absolutePath)
     }
 }

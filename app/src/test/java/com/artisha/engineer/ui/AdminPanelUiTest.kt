@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +40,24 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 class AdminPanelUiTest {
     @get:Rule val composeRule = createComposeRule()
+
+    @Test fun adminRootShowsOfficialSiteHeaderHeroAndStatusTerminal() {
+        val state = adminTestState()
+        state.adminOverview = adminTestOverview(listOf(adminTestAdminUser(2, "Иван Петров", "ivan@example.test")))
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Artisha СБП").assertExists()
+        composeRule.onNodeWithText("Глобальная статистика", ignoreCase = true).assertExists()
+        composeRule.onNodeWithText("Панель разработчика.", substring = true).assertExists()
+        composeRule.onNodeWithText("VPN-ядро").assertExists()
+        composeRule.onNodeWithText("S-UI API").assertExists()
+        composeRule.onNodeWithText("Администратор").assertExists()
+        composeRule.onNodeWithContentDescription("Обновить").assertExists()
+        composeRule.onNodeWithText("Открыть S-UI панель").assertExists()
+        composeRule.onNodeWithText("Последние действия").assertExists()
+        composeRule.onNodeWithText("Обзор").assertIsSelected()
+    }
 
     @Test fun adminTabsKeepSingleSelectionAndScrollIndependently() {
         val state = adminTestState()

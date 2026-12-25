@@ -46,15 +46,38 @@ fun AppBackground(content: @Composable BoxScope.() -> Unit) {
 
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, color: Color = Ab.surface, line: Color = Ab.line, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalAdminSkin.current) {
+        // Admin redesign: official-site translucent navy panel (app.css `.panel` / `.ops-tile`).
+        val skinShape = RoundedCornerShape(20.dp)
+        val fill = if (color == Ab.surface) Brush.verticalGradient(listOf(Adm.surfaceTop, Adm.surfaceBottom))
+            else Brush.verticalGradient(listOf(color.copy(alpha = minOf(color.alpha, 0.82f)), Color(0xFF0A192B).copy(alpha = 0.82f)))
+        val edge = if (line == Ab.line) Adm.line else line
+        Column(modifier.fillMaxWidth().clip(skinShape).background(fill).border(1.dp, edge, skinShape).padding(padding), content = content)
+        return
+    }
     val shape = RoundedCornerShape(22.dp)
     Column(modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(color, Color(0xFF0A192B)))).border(1.dp, line, shape).padding(padding), content = content)
 }
 
 @Composable
-fun Eyebrow(text: String, color: Color = Ab.accent) { Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.25.sp) }
+fun Eyebrow(text: String, color: Color = Ab.accent) {
+    if (LocalAdminSkin.current) {
+        Text(text.uppercase(), color = if (color == Ab.accent) Adm.kicker else color, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp))
+        return
+    }
+    Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.25.sp)
+}
 
 @Composable
 fun Pill(text: String, color: Color = Ab.accent, solid: Boolean = false) {
+    if (LocalAdminSkin.current) {
+        // `.live-pill` / `.table-count`: tinted 28% outline + 9-12% fill.
+        val shape = RoundedCornerShape(50)
+        Box(Modifier.clip(shape).background(if (solid) color else color.copy(alpha = 0.10f)).border(1.dp, color.copy(alpha = if (solid) 0f else 0.28f), shape).padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Text(text, color = if (solid) Adm.onPrimary else color, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.25.sp, maxLines = 1)
+        }
+        return
+    }
     Box(Modifier.clip(RoundedCornerShape(50)).background(if (solid) color else color.copy(alpha = 0.12f)).border(1.dp, color.copy(alpha = if (solid) 0f else 0.28f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp)) {
         Text(text, color = if (solid) Color(0xFF031322) else color, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
@@ -80,6 +103,22 @@ fun BraNdHeader(subtitle: String = "ЛИЧНЫЙ КАБИНЕТ") {
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, loading: Boolean = false, icon: ImageVector? = null) {
+    if (LocalAdminSkin.current) {
+        // `.btn-primary`: 135deg cyan→blue gradient, navy text, 48dp action height.
+        val skinShape = RoundedCornerShape(14.dp)
+        val active = enabled && !loading
+        val fg = if (active) Adm.onPrimary else Ab.muted
+        val fill = if (active) Brush.linearGradient(listOf(Adm.primaryStart, Adm.primaryEnd))
+            else Brush.linearGradient(listOf(Color(0xFF1A3049), Color(0xFF14283F)))
+        Row(modifier.fillMaxWidth().height(48.dp).clip(skinShape).background(fill).clickable(enabled = active, onClick = onClick).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (loading) { CircularProgressIndicator(Modifier.size(18.dp), color = fg, strokeWidth = 2.dp) }
+            else {
+                if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
+                Text(text, color = fg, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        return
+    }
     val shape = RoundedCornerShape(16.dp)
     val fg = if (enabled && !loading) Color(0xFF031322) else Ab.muted
     Row(modifier.fillMaxWidth().height(52.dp).clip(shape).background(if (enabled && !loading) Brush.horizontalGradient(listOf(Ab.accent, Ab.blue)) else Brush.horizontalGradient(listOf(Ab.line, Ab.line))).clickable(enabled = enabled && !loading, onClick = onClick).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -90,6 +129,19 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, color: Color = Ab.soft) {
+    if (LocalAdminSkin.current) {
+        // `.btn-glass` (and `.btn-danger` for destructive actions).
+        val skinShape = RoundedCornerShape(13.dp)
+        val danger = color == Ab.red
+        val bg = if (danger) Color(0xFF431C2B) else Adm.glassButton
+        val edge = if (danger) Color(0xFF7E394A) else Adm.line
+        val fg = when { danger -> Color(0xFFFFD4D9); color == Ab.soft -> Color(0xFFE3EFFE); else -> color }
+        Row(modifier.height(44.dp).clip(skinShape).background(bg).border(1.dp, edge, skinShape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (icon != null) { Icon(icon, null, tint = if (enabled) fg else Ab.dim, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)) }
+            Text(text, color = if (enabled) fg else Ab.dim, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp), maxLines = 1)
+        }
+        return
+    }
     val shape = RoundedCornerShape(15.dp)
     Row(modifier.height(46.dp).clip(shape).background(Ab.surfaceHigh.copy(alpha = 0.75f)).border(1.dp, Ab.line, shape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (icon != null) { Icon(icon, null, tint = color, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)) }
@@ -99,7 +151,9 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 
 @Composable
 fun TinyIconButton(icon: ImageVector, onClick: () -> Unit, tint: Color = Ab.soft, contentDescription: String? = null) {
-    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Ab.surfaceHigh.copy(alpha = 0.8f)).border(1.dp, Ab.line, RoundedCornerShape(11.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(18.dp)) }
+    val admin = LocalAdminSkin.current
+    val shape = RoundedCornerShape(11.dp)
+    Box(Modifier.size(36.dp).clip(shape).background(if (admin) Adm.glassButton else Ab.surfaceHigh.copy(alpha = 0.8f)).border(1.dp, if (admin) Adm.line else Ab.line, shape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(icon, contentDescription, tint = if (admin && tint == Ab.soft) Color(0xFFE3EFFE) else tint, modifier = Modifier.size(18.dp)) }
 }
 
 @Composable
@@ -109,6 +163,18 @@ fun IconTile(icon: ImageVector, tint: Color = Ab.accent, size: Dp = 38.dp) {
 
 @Composable
 fun SectionLine(eyebrow: String, title: String, trailing: @Composable RowScope.() -> Unit = {}) {
+    if (LocalAdminSkin.current) {
+        // `.panel-top` kicker row + `.panel`/`.live-head h2` size, without a surrounding card.
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(eyebrow.uppercase(), color = Adm.panelKicker, fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, modifier = Modifier.weight(1f))
+                trailing()
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(title, color = Adm.headline, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.35).sp)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Eyebrow(eyebrow); Spacer(Modifier.height(4.dp)); Text(title, style = MaterialTheme.typography.headlineMedium) }
         trailing()
@@ -125,6 +191,13 @@ fun ErrorBox(message: String, onRetry: (() -> Unit)? = null) {
 
 @Composable
 fun InfoBanner(text: String, icon: ImageVector = Icons.Rounded.Lock) {
+    if (LocalAdminSkin.current) {
+        val shape = RoundedCornerShape(14.dp)
+        Row(Modifier.fillMaxWidth().clip(shape).background(Color(0x1463D2FF)).border(1.dp, Color(0x2663D2FF), shape).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Adm.kicker, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(9.dp)); Text(text, color = Adm.description, fontSize = 11.5.sp, lineHeight = 16.sp)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Ab.accent.copy(alpha = 0.1f)).border(1.dp, Ab.accent.copy(alpha = 0.22f), RoundedCornerShape(15.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Ab.accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(9.dp)); Text(text, color = Ab.soft, style = MaterialTheme.typography.bodySmall)
     }
@@ -132,11 +205,30 @@ fun InfoBanner(text: String, icon: ImageVector = Icons.Rounded.Lock) {
 
 @Composable
 fun AppField(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, placeholder: String? = null, keyboardType: KeyboardType = KeyboardType.Text, singleLine: Boolean = true, enabled: Boolean = true, visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None) {
-    OutlinedTextField(value = value, onValueChange = onValueChange, modifier = modifier.fillMaxWidth(), label = { Text(label) }, placeholder = placeholder?.let { { Text(it, color = Ab.dim) } }, singleLine = singleLine, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = keyboardType), visualTransformation = visualTransformation, shape = RoundedCornerShape(14.dp), textStyle = MaterialTheme.typography.bodyMedium, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ab.ink, unfocusedTextColor = Ab.ink, focusedBorderColor = Ab.accent, unfocusedBorderColor = Ab.line, cursorColor = Ab.accent, focusedLabelColor = Ab.accent, unfocusedLabelColor = Ab.muted, focusedContainerColor = Ab.surface, unfocusedContainerColor = Ab.surface, disabledContainerColor = Ab.surface.copy(alpha = 0.4f), disabledTextColor = Ab.muted, focusedPlaceholderColor = Ab.dim, unfocusedPlaceholderColor = Ab.dim))
+    val admin = LocalAdminSkin.current
+    val colors = if (admin) OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Adm.headline, unfocusedTextColor = Adm.headline,
+        focusedBorderColor = Adm.kicker, unfocusedBorderColor = Adm.line, disabledBorderColor = Adm.line,
+        cursorColor = Adm.kicker, focusedLabelColor = Adm.kicker, unfocusedLabelColor = Adm.statLabel, disabledLabelColor = Adm.statSub,
+        focusedContainerColor = Adm.fieldBg, unfocusedContainerColor = Adm.fieldBg, disabledContainerColor = Adm.fieldBg.copy(alpha = 0.55f),
+        disabledTextColor = Adm.statSub, focusedPlaceholderColor = Adm.dim, unfocusedPlaceholderColor = Adm.dim, errorBorderColor = Ab.red,
+    ) else OutlinedTextFieldDefaults.colors(focusedTextColor = Ab.ink, unfocusedTextColor = Ab.ink, focusedBorderColor = Ab.accent, unfocusedBorderColor = Ab.line, cursorColor = Ab.accent, focusedLabelColor = Ab.accent, unfocusedLabelColor = Ab.muted, focusedContainerColor = Ab.surface, unfocusedContainerColor = Ab.surface, disabledContainerColor = Ab.surface.copy(alpha = 0.4f), disabledTextColor = Ab.muted, focusedPlaceholderColor = Ab.dim, unfocusedPlaceholderColor = Ab.dim)
+    OutlinedTextField(value = value, onValueChange = onValueChange, modifier = modifier.fillMaxWidth(), label = { Text(label) }, placeholder = placeholder?.let { { Text(it, color = Ab.dim) } }, singleLine = singleLine, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = keyboardType), visualTransformation = visualTransformation, shape = RoundedCornerShape(if (admin) 12.dp else 14.dp), textStyle = MaterialTheme.typography.bodyMedium, colors = colors)
 }
 
 @Composable
 fun MetricTile(label: String, value: String, sub: String? = null, tint: Color = Ab.accent, modifier: Modifier = Modifier) {
+    if (LocalAdminSkin.current) {
+        // `.stat-grid article` / `.sui-stat`: uniform glass tile, tinted value, tiny uppercase label.
+        val shape = RoundedCornerShape(16.dp)
+        Column(modifier.clip(shape).background(Brush.verticalGradient(listOf(Color(0xA0132740), Color(0x990C1D31)))).border(1.dp, Adm.line, shape).padding(horizontal = 14.dp, vertical = 13.dp)) {
+            Text(label.uppercase(), color = Adm.statLabel, fontSize = 8.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.85.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(value, color = tint, fontSize = 30.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, maxLines = 1)
+            if (sub != null) { Spacer(Modifier.height(3.dp)); Text(sub, color = Adm.statSub, fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        return
+    }
     GlassCard(modifier = modifier, color = tint.copy(alpha = 0.09f).compositeOver(Ab.surface), line = tint.copy(alpha = 0.24f), padding = 14.dp) {
         Text(label.uppercase(), color = Ab.muted, style = MaterialTheme.typography.labelSmall, letterSpacing = 0.8.sp)
         Spacer(Modifier.height(5.dp)); Text(value, style = MaterialTheme.typography.displaySmall, color = tint)

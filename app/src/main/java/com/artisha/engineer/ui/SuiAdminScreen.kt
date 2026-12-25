@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,13 +36,19 @@ import java.util.Locale
 @Composable
 private fun SuiChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    Box(Modifier.clip(shape).background(if (selected) Ab.accent else Ab.surface).border(1.dp, if (selected) Ab.accent else Ab.line, shape).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Text(label, color = if (selected) Color(0xFF031322) else Ab.soft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    val fill = if (selected) Brush.linearGradient(listOf(Adm.primaryStart, Adm.primaryEnd)) else Brush.linearGradient(listOf(Adm.chipBg, Adm.chipBg))
+    Box(Modifier.heightIn(min = 36.dp).clip(shape).background(fill).border(1.dp, if (selected) Color.Transparent else Adm.line, shape).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = if (selected) Adm.onPrimary else Adm.chipText, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold)
     }
 }
 
 @Composable
 fun AdminSuiSection(state: AppState, scope: CoroutineScope) {
+    ProvideAdminSkin { AdminSuiSectionContent(state, scope) }
+}
+
+@Composable
+private fun AdminSuiSectionContent(state: AppState, scope: CoroutineScope) {
     val data = state.adminSui
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
@@ -81,7 +88,12 @@ fun AdminSuiSection(state: AppState, scope: CoroutineScope) {
     configTarget?.let { id -> SuiConfigsDialog(state, id) { configTarget = null } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionLine("S-UI LIVE", "Клиенты S-UI")
+        AdminSectionHeader(
+            kicker = "S-UI · СИНХРОНИЗАЦИЯ КЛИЕНТОВ",
+            code = "L2",
+            title = "Клиенты S-UI в реальном времени",
+            description = "Живой снимок S-UI: online-статус, трафик up/down, последняя активность, лимиты IP и автосброс. Кнопка «Синхронизировать» переносит тариф и срок из S-UI в базу сайта и приложения.",
+        )
         if (data == null) {
             state.adminSuiError?.let { ErrorBox(it) { scope.launch { state.loadAdminSui() } } }
             if (state.adminSuiError == null) LoadingBox()

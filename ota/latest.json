@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.10.0",
-  "versionCode": 15,
-  "publishedAt": "2026-12-25T00:57:35Z",
-  "notes": "• Вкладки «Панели разработчика» больше не залипают: активна ровно одна, скролл не меняет выбор.\n• Ручная смена тарифа пользователю: Лайт/Плюс/Премиум или свой срок, с применением в S-UI.\n• Админ может скопировать чужую подписку для условного теста (маскированный адрес, sensitive clipboard).",
+  "versionName": "1.11.0",
+  "versionCode": 16,
+  "publishedAt": "2026-12-25T01:30:35Z",
+  "notes": "• Инженерное меню в стиле официального сайта: шапка «Artisha СБП», glass-карточки, mono-коды разделов и status-terminal.\n• Шесть stat-плиток, журнал последних действий и единый стиль для «Людей», «Инвайтов», S-UI, поддержки и телеметрии.\n• Все прежние функции на месте: тарифы, тестовая подписка, лимиты, баннеры и аудит; 54 теста.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.10.0/ArtishaVPN-Engineer-1.10.0.apk",
-      "sha256": "61c2f9afdfb46e114448bc0e786ae98a16bb9798f4143687394cbf1ac40bd2d2",
-      "sizeBytes": 1947892
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.11.0/ArtishaVPN-Engineer-1.11.0.apk",
+      "sha256": "07fa685b2a24aad2025b14f83d1fd538d8b78993652296986176610136d2f8b3",
+      "sizeBytes": 1964272
     }
   }
 }

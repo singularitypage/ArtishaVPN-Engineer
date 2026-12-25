@@ -4,12 +4,19 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.10.0 (versionCode 15)
+- **Версия:** 1.11.0 (versionCode 16)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
 - **Подпись:** release-ключ ArtishaVPN (RSA-4096, APK Signature Scheme v2)
 - **OTA:** GitHub Releases → latest.json → APK с проверкой размера, SHA-256, package, versionCode и сертификата
+
+## Инженерное меню в стиле официального сайта (v1.11.0)
+
+- **Дизайн:** фирменная шапка «Artisha СБП», заголовок «Панель разработчика.», glass-карточки с mono-кодами `A2 · A3 · A4 · L0 · L1`, pill-кнопки и status-terminal с версией ядра, S-UI API, ролью и временем снимка.
+- **Разделы:** обзор с 2×3 stat-плитками и журналом последних действий; «Люди», «Инвайты», S-UI, поддержка и телеметрия — в одном стиле официального мобильного админа. Функции тарифов, тестовой подписки, лимитов, кодов, баннера, S-UI и аудита сохранены.
+- **Экраны:** проверены скриншоты `25-admin-overview-audit.png`, `26-admin-live.png`, `27-admin-overview-360dp.png`; 54 Android-теста, 0 падений.
+- Подробности архитектуры: [docs/ADMIN_REDESIGN.md](docs/ADMIN_REDESIGN.md).
 
 ## Панель разработчика (v1.10.0)
 
