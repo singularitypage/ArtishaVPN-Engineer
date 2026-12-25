@@ -94,7 +94,7 @@ fun AccessRequestDialog(state: AppState) {
                             scope.launch { busy = true; error = null; try { state.api.adminPost("/api/admin/users/" + uid + "/reject-request", JSONObject()); state.toast("Заявка отклонена. Пользователь получит уведомление."); state.completeAccessRequest(n) } catch (e: ApiException) { error = e.message } catch (t: Throwable) { error = t.message ?: "Ошибка" } finally { busy = false } }
                         })
                         Spacer(Modifier.height(8.dp)); Text("Позже", color = Ab.muted, modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) { scope.launch { busy = true; try { state.deferAccessRequest() } finally { busy = false } } }.padding(11.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(4.dp)); Text("«Одобрить без кода» сразу активирует аккаунт и выпускает VPN-ключ. Пользователь увидит решение автоматически.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(4.dp)); Text("«Одобрить без кода» сразу активирует аккаунт и выпускает ключ доступа. Пользователь увидит решение автоматически.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -118,7 +118,7 @@ fun NotificationsScreen(state: AppState) {
         if (items.isEmpty()) { GlassCard { Text("Пока нет уведомлений", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(5.dp)); Text("Здесь появятся заявки на доступ, одобрения, лимиты и другие события аккаунта.", color = Ab.muted, style = MaterialTheme.typography.bodySmall) } }
         items.forEach { n -> NotificationCard(state, n) { scope.launch { if (n.stale) { state.toast("Уведомление неактуально — событие уже обработано.") } else if (n.kind == "access_request" && n.dataUserId != null) { state.reopenAccessRequest(n) } else { if (!n.read) state.markNotificationRead(n.id); if (n.kind.startsWith("support_") && n.dataTicketId != null && state.me?.user?.isAdmin == true) state.adminSupportOpenId = n.dataTicketId } } } }
         if (confirmClear) ConfirmDialog("Удалить все уведомления?", "Все уведомления будут удалены без возможности восстановления.", "Удалить", { confirmClear = false; scope.launch { state.clearAllNotifications() } }, { confirmClear = false }, danger = true)
-        Spacer(Modifier.height(8.dp)); Text("Чтобы системные push-уведомления были видны, разреши уведомления для ArtishaVPN Engineer в настройках Android.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp)); Text("Чтобы системные push-уведомления были видны, разреши уведомления для Artisha Continuum Engineer в настройках Android.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 

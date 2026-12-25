@@ -73,22 +73,6 @@ class AdminPanelScreenshotTest {
         composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "18-admin-plan-dialog.png").absolutePath)
     }
 
-    @Test fun adminTestSubscriptionDialogScreenshot() {
-        val state = adminTestState()
-        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test", subscriptionUrl = "https://vpn.example.test:1488/demo/SECRET-TOKEN-2")
-        composeRule.setContent {
-            ArtishaTheme {
-                AppBackground {
-                    Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
-                        TestSubscriptionDialogContent(state, user, {})
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "19-admin-test-subscription.png").absolutePath)
-    }
-
     @Test fun adminScrolledTabsScreenshot() {
         val state = adminWithUsers()
         composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }

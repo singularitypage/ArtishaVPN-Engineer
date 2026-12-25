@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.11.0",
-  "versionCode": 16,
-  "publishedAt": "2026-12-25T01:30:35Z",
-  "notes": "• Инженерное меню в стиле официального сайта: шапка «Artisha СБП», glass-карточки, mono-коды разделов и status-terminal.\n• Шесть stat-плиток, журнал последних действий и единый стиль для «Людей», «Инвайтов», S-UI, поддержки и телеметрии.\n• Все прежние функции на месте: тарифы, тестовая подписка, лимиты, баннеры и аудит; 54 теста.",
+  "versionName": "1.12.0",
+  "versionCode": 17,
+  "publishedAt": "2026-12-25T04:07:15Z",
+  "notes": "• Экран «О приложении» и кабинет теперь Artisha Continuum Engineer.\n• Чужие ключи убраны из админ-панели: нет кнопки «Взять подписку для теста».\n• Backend не отдаёт subscription_url в списке пользователей; 50 тестов, 0 падений.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.11.0/ArtishaVPN-Engineer-1.11.0.apk",
-      "sha256": "07fa685b2a24aad2025b14f83d1fd538d8b78993652296986176610136d2f8b3",
-      "sizeBytes": 1964272
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.12.0/ArtishaContinuum-Engineer-1.12.0.apk",
+      "sha256": "874bb521dd402cea12db602a3f038d63fec49349373fadde2ce62f119bf3958e",
+      "sizeBytes": 1964284
     }
   }
 }

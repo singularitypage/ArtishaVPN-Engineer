@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root(state: AppState) {
     when {
-        state.booting -> Box(Modifier.fillMaxSize()) { AppBackground { Column(Modifier.fillMaxSize().padding(30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { BrandMark(60.dp); Spacer(Modifier.height(16.dp)); Text("ArtishaVPN Engineer", style = MaterialTheme.typography.displaySmall); Spacer(Modifier.height(8.dp)); Text("Личный кабинет Artisha VPN", color = Ab.muted, style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(28.dp)); CircularProgressIndicator(color = Ab.accent, strokeWidth = 2.dp) } } }
+        state.booting -> Box(Modifier.fillMaxSize()) { AppBackground { Column(Modifier.fillMaxSize().padding(30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { BrandMark(60.dp); Spacer(Modifier.height(16.dp)); Text("Artisha Continuum Engineer", style = MaterialTheme.typography.displaySmall); Spacer(Modifier.height(8.dp)); Text("Личный кабинет Artisha Continuum", color = Ab.muted, style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(28.dp)); CircularProgressIndicator(color = Ab.accent, strokeWidth = 2.dp) } } }
         state.me == null -> GuestRoot(state)
         state.me?.accessState == "profile_required" -> OnboardingScreen(state)
         state.me?.accessState == "awaiting_code" -> { val scope = rememberCoroutineScope(); AwaitCodeScreen(state, onLogout = { scope.launch { state.logout() } }) }

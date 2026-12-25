@@ -47,10 +47,10 @@ class AdminPanelUiTest {
         composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Artisha СБП").assertExists()
+        composeRule.onNodeWithText("Artisha Continuum").assertExists()
         composeRule.onNodeWithText("Глобальная статистика", ignoreCase = true).assertExists()
         composeRule.onNodeWithText("Панель разработчика.", substring = true).assertExists()
-        composeRule.onNodeWithText("VPN-ядро").assertExists()
+        composeRule.onNodeWithText("Сетевое ядро").assertExists()
         composeRule.onNodeWithText("S-UI API").assertExists()
         composeRule.onNodeWithText("Администратор").assertExists()
         composeRule.onNodeWithContentDescription("Обновить").assertExists()
@@ -193,7 +193,7 @@ class AdminPanelUiTest {
         assertFalse(called)
     }
 
-    @Test fun userDetailExposesPlanAndTestSubscriptionActions() {
+    @Test fun userDetailExposesPlanAndHidesTestSubscriptionActions() {
         val state = adminTestState()
         state.adminOverview = adminTestOverview(listOf(adminTestAdminUser(2, "Иван Петров", "ivan@example.test")))
         composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
@@ -204,7 +204,7 @@ class AdminPanelUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Изменить тариф").assertIsDisplayed()
-        composeRule.onNodeWithText("Взять подписку для теста").assertIsDisplayed()
+        composeRule.onNodeWithText("Взять подписку для теста").assertDoesNotExist()
         composeRule.onNodeWithText("Индивидуальные лимиты").assertIsDisplayed()
         composeRule.onNodeWithText("Изменить тариф").performClick()
         composeRule.waitForIdle()
@@ -212,37 +212,7 @@ class AdminPanelUiTest {
         composeRule.onNodeWithTag("plan-option-lite").assertIsSelected()
     }
 
-    @Test fun testSubscriptionDialogMasksSecretAndCopiesSensitiveClipboard() {
-        val state = adminTestState()
-        val url = "https://vpn.example.test:1488/demo/SECRET-TOKEN-123?flag=1"
-        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test", subscriptionUrl = url)
-        composeRule.setContent { ArtishaTheme { AppBackground { TestSubscriptionDialog(state, user) {} } } }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("Чужой конфиг для теста").assertIsDisplayed()
-        composeRule.onNodeWithText("Это действующий ключ другого пользователя. Используй подписку только временно и для условного теста. Не пересылай и не публикуй ссылку.").assertIsDisplayed()
-        composeRule.onNodeWithText("https://vpn.example.test:1488/demo/…").assertIsDisplayed()
-        assertTrue(
-            "The full subscription token must not be rendered in the dialog",
-            composeRule.onAllNodesWithText("SECRET-TOKEN-123", substring = true).fetchSemanticsNodes().isEmpty(),
-        )
-
-        composeRule.onNodeWithText("Скопировать подписку").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Скопировано — можно вставить").assertIsDisplayed()
-
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val clipboard = context.getSystemService(ClipboardManager::class.java)
-        assertEquals(url, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            assertTrue(
-                "Copied VPN secret should be flagged sensitive",
-                clipboard.primaryClipDescription?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true,
-            )
-        }
-    }
-
-    @Test fun selfUserDoesNotGetBorrowTestSubscriptionAction() {
+    @Test fun selfUserAlsoHasNoBorrowTestSubscriptionAction() {
         val state = adminTestState()
         state.adminOverview = adminTestOverview(listOf(adminTestAdminUser(1, "Админ Панели", "admin@example.test", isSelf = true)))
         composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
@@ -254,15 +224,5 @@ class AdminPanelUiTest {
 
         composeRule.onNodeWithText("Изменить тариф").assertIsDisplayed()
         composeRule.onNodeWithText("Взять подписку для теста").assertDoesNotExist()
-    }
-
-    @Test fun testSubscriptionDialogExplainsMissingLink() {
-        val state = adminTestState()
-        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test", subscriptionUrl = "")
-        composeRule.setContent { ArtishaTheme { AppBackground { TestSubscriptionDialog(state, user) {} } } }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("Ссылка подписки сейчас недоступна. У пользователя нет выпущенного ключа S-UI либо S-UI не вернула клиентов.").assertIsDisplayed()
-        composeRule.onNodeWithText("Скопировать подписку").assertDoesNotExist()
     }
 }

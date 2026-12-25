@@ -361,7 +361,6 @@ private fun UserDetailDialog(state: AppState, uid: Long, onClose: () -> Unit) {
     var issuedExpiry by remember(uid) { mutableStateOf(0L) }
     var editLimits by remember { mutableStateOf(false) }
     var changePlan by remember { mutableStateOf(false) }
-    var testConfigOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val plans = state.adminOverview?.plans?.takeIf { it.isNotEmpty() } ?: defaultPlanCatalog()
     val currentPlan = user.currentPlan(plans)
@@ -386,7 +385,6 @@ private fun UserDetailDialog(state: AppState, uid: Long, onClose: () -> Unit) {
     if (confirmDelete) ConfirmDialog("Удалить пользователя?", "Аккаунт " + b.email + " будет удалён вместе с ключом S-UI. Это действие нельзя отменить.", "Удалить", danger = true, onDismiss = { confirmDelete = false }, onConfirm = { confirmDelete = false; applyAdmin("/api/admin/users/" + uid + "/reject") { onClose() } })
     if (editLimits) LimitsDialog(state, user, onClose = { editLimits = false })
     if (changePlan) ChangePlanDialog(state, user, onClose = { changePlan = false })
-    if (testConfigOpen) TestSubscriptionDialog(state, user, onClose = { testConfigOpen = false })
     ProvideAdminSkin {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 50.dp, bottom = 16.dp), contentAlignment = Alignment.BottomCenter) {
@@ -419,10 +417,6 @@ private fun UserDetailDialog(state: AppState, uid: Long, onClose: () -> Unit) {
                         }
                         Spacer(Modifier.height(10.dp))
                         PrimaryButton("Изменить тариф", icon = Icons.Rounded.SwapHoriz, modifier = Modifier.fillMaxWidth(), onClick = { changePlan = true })
-                        if (!user.isSelf && (b.suiClientId != null || user.subscriptionUrl.isNotBlank())) {
-                            Spacer(Modifier.height(8.dp))
-                            SecondaryButton("Взять подписку для теста", icon = Icons.Rounded.ContentCopy, modifier = Modifier.fillMaxWidth(), color = Ab.amber, onClick = { testConfigOpen = true })
-                        }
                         if (issuedCode != null) {
                             Spacer(Modifier.height(12.dp))
                             GlassCard(color = Ab.mixGreen, line = Ab.green.copy(alpha = 0.3f), padding = 14.dp) {
@@ -670,93 +664,6 @@ internal fun ChangePlanDialogContent(
                         },
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * Admin-only test helper: another user's active subscription link is deliberately never shown
- * in full or logged. The dialog explains the risk, renders only a masked prefix and copies the
- * secret to clipboard marked as sensitive (Android 13+). It never rotates or changes the key.
- */
-@Composable
-internal fun TestSubscriptionDialog(state: AppState, user: AdminUser, onClose: () -> Unit) {
-    var busy by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = { if (!busy) onClose() }) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
-            TestSubscriptionDialogContent(state, user, onClose, busy = busy, onBusyChange = { busy = it })
-        }
-    }
-}
-
-@Composable
-internal fun TestSubscriptionDialogContent(
-    state: AppState,
-    user: AdminUser,
-    onClose: () -> Unit,
-    busy: Boolean = false,
-    onBusyChange: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val url = user.subscriptionUrl.trim()
-    var copied by remember(user.id, url) { mutableStateOf(false) }
-    ProvideAdminSkin {
-        AdminDialogCard(modifier.widthIn(max = 440.dp).heightIn(max = 680.dp)) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        AdminKicker("ТЕСТОВЫЙ ДОСТУП", Adm.amber)
-                        Spacer(Modifier.height(3.dp))
-                        Text("Чужой конфиг для теста", style = MaterialTheme.typography.titleLarge)
-                        Text(user.base.displayName + " · " + user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    TinyIconButton(Icons.Rounded.Close, { if (!busy) onClose() }, contentDescription = "Закрыть")
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Adm.amber.copy(alpha = 0.10f)).border(1.dp, Adm.amber.copy(alpha = 0.28f), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Rounded.Warning, null, tint = Adm.amber, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Это действующий ключ другого пользователя. Используй подписку только временно и для условного теста. Не пересылай и не публикуй ссылку.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(10.dp))
-                if (url.isBlank()) {
-                    Text("Ссылка подписки сейчас недоступна. У пользователя нет выпущенного ключа S-UI либо S-UI не вернула клиентов.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
-                    state.adminError?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }
-                    Spacer(Modifier.height(10.dp))
-                    SecondaryButton(if (busy) "Обновляем…" else "Обновить данные", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
-                        scope.launch {
-                            onBusyChange(true)
-                            state.loadAdmin()
-                            state.loadAdminSui()
-                            onBusyChange(false)
-                        }
-                    })
-                } else {
-                    AdminFieldLabel("Ссылка подписки")
-                    Spacer(Modifier.height(4.dp))
-                    Text(maskSubscriptionUrl(url), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Полная ссылка содержит секретный токен и будет помещена в буфер обмена как конфиденциальные данные. Ключ не перевыпускается и остаётся активным у владельца.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(10.dp))
-                    PrimaryButton(
-                        if (copied) "Скопировано — можно вставить" else "Скопировать подписку",
-                        icon = if (copied) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
-                        onClick = {
-                            copySensitiveText(context, "Artisha VPN · тестовая подписка", url)
-                            copied = true
-                            state.toast("Подписка для теста скопирована. Используй временно и не пересылай.")
-                        },
-                    )
-                    if (copied) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("Ссылка в буфере обмена. Вставь её в тестовый VPN-клиент, а после теста очисти буфер, если он синхронизируется с другими устройствами.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                SecondaryButton("Закрыть", modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onClose)
             }
         }
     }

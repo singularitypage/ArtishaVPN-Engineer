@@ -33,8 +33,8 @@ class AdminPlanModelsTest {
         assertEquals(1000L, overview.users[0].currentPlan(overview.plans).trafficGb)
         assertEquals("Больше трафика", overview.plans[1].tagline)
         assertEquals(listOf("1000 ГБ", "Все локации"), overview.plans[1].features)
-        assertEquals("https://vpn.example.test:1488/demo/admin-only-token", overview.users[0].subscriptionUrl)
-        assertEquals("", overview.users[1].subscriptionUrl)
+        // The backend admin roster is not a key transport: old payload fields are ignored.
+        assertTrue(!overview.users[0].toString().contains("admin-only-token"))
 
         // A server without per-user plan still resolves through the backend's traffic thresholds.
         assertNull(overview.users[1].plan)

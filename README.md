@@ -1,10 +1,10 @@
-# ArtishaVPN Engineer
+# Artisha Continuum Engineer
 
-Отдельное нативное Android-приложение — инженерный центр управления личным кабинетом Artisha VPN. Не является VPN-клиентом и не конфликтует с Artisha Connect / кабинетом:
+Отдельное нативное Android-приложение — инженерный центр управления личным кабинетом Artisha Continuum. Не является клиентским приложением маршрутизации и не конфликтует с Artisha Connect / кабинетом:
 
-- **Название:** ArtishaVPN Engineer
+- **Название:** Artisha Continuum Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.11.0 (versionCode 16)
+- **Версия:** 1.12.0 (versionCode 17)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
@@ -221,3 +221,4 @@ $env:GRADLE_USER_HOME="$PWD\..\.gradle-home"
 APK SHA-256: 7ebdde95088f8537ced0cedf89a23c93dcefa775224ead1513684f75f197bd8c · 1898732 байт.
 
 Скриншоты: [docs/screenshots](docs/screenshots) · новые: docs/screenshots/16-website-support-ticket.png, 17-website-support-escalation.png, 18-app-support-queue.png, 19-app-support-ticket.png, 20-admin-panels-collapsed.png, 21-onboarding-consent-checked.png, 22-admin-bot-knowledge.png.
+

@@ -67,7 +67,7 @@ object OtaHashes {
 private class OtaException(message: String) : Exception(message)
 
 /**
- * OTA updater for ArtishaVPN Engineer.
+ * OTA updater for Artisha Continuum Engineer.
  *
  * Flow: latest.json (GitHub Releases) -> versionCode compare -> direct APK download from HTTPS ->
  * size/SHA-256/package/versionCode/signing-certificate verification -> Android package installer.
@@ -288,7 +288,7 @@ class AppUpdater private constructor(
             connection.requestMethod = "GET"; connection.connectTimeout = 15000; connection.readTimeout = 30000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", accept); connection.setRequestProperty("Cache-Control", "no-cache")
-            connection.setRequestProperty("User-Agent", "ArtishaVPNEngineer/" + BuildConfig.VERSION_NAME + " (Android " + Build.VERSION.SDK_INT + ")")
+            connection.setRequestProperty("User-Agent", "ArtishaContinuumEngineer/" + BuildConfig.VERSION_NAME + " (Android " + Build.VERSION.SDK_INT + ")")
             val code = connection.responseCode
             if (code in 300..399) {
                 val location = connection.getHeaderField("Location"); connection.disconnect()
@@ -300,7 +300,7 @@ class AppUpdater private constructor(
         }
     }
 
-    private fun apkFile(manifest: OtaManifest): File = File(updatesDir, "ArtishaVPN-Engineer-update-" + manifest.versionCode + ".apk")
+    private fun apkFile(manifest: OtaManifest): File = File(updatesDir, "ArtishaContinuum-Engineer-update-" + manifest.versionCode + ".apk")
 
     private fun cleanupOldDownloads(keepName: String?) {
         val files = updatesDir.listFiles() ?: return

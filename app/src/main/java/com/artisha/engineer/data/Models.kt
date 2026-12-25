@@ -132,10 +132,10 @@ data class AdminCounts(val total: Int, val active: Int, val pending: Int, val su
 data class AdminUser(
     val base: UserDto, val isOwner: Boolean, val isSelf: Boolean, val ownerAppointed: Boolean,
     val canDemote: Boolean, val live: Boolean, val used: Long, val expiry: Long, val volume: Long,
-    val plan: PlanInfo? = null, val subscriptionUrl: String = "",
+    val plan: PlanInfo? = null,
 ) {
     val id: Long get() = base.id
-    companion object { fun fromJson(o: JSONObject): AdminUser = AdminUser(UserDto.fromJson(o), o.bool("is_owner"), o.bool("is_self"), o.bool("owner_appointed"), o.bool("can_demote"), o.bool("live"), o.optLong("used"), o.optLong("expiry"), o.optLong("volume"), o.optJSONObject("plan")?.let { PlanInfo.fromJson(it) }, o.s("subscription_url")) }
+    companion object { fun fromJson(o: JSONObject): AdminUser = AdminUser(UserDto.fromJson(o), o.bool("is_owner"), o.bool("is_self"), o.bool("owner_appointed"), o.bool("can_demote"), o.bool("live"), o.optLong("used"), o.optLong("expiry"), o.optLong("volume"), o.optJSONObject("plan")?.let { PlanInfo.fromJson(it) }) }
 }
 data class AdminOverview(
     val users: List<AdminUser>, val invitations: List<Invitation>, val counts: AdminCounts,

@@ -41,7 +41,7 @@
             android:name=".ota.UpdateStatusService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Downloading and installing ArtishaVPN Engineer updates with status-bar progress" />
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Downloading and installing Artisha Continuum Engineer updates with status-bar progress" />
         </service>
         <receiver
             android:name=".ota.UpdateInstallReceiver"

@@ -94,7 +94,7 @@ private fun AdminTelemetrySectionContent(state: AppState, scope: CoroutineScope)
             kicker = "DESKTOP · LIVE-ЛОГИ",
             code = "L3",
             title = "Клиенты и логи",
-            description = "Кто запустил Artisha Connect прямо сейчас: IP-адрес, устройство, ОС, версия, статус VPN и какой конфиг используется — свой или сторонний. Логи хранятся 3 дня, старые записи удаляются автоматически.",
+            description = "Кто запустил Artisha Connect прямо сейчас: IP-адрес, устройство, ОС, версия, статус контура и какой конфиг используется — свой или сторонний. Логи хранятся 3 дня, старые записи удаляются автоматически.",
         ) {
             TinyIconButton(Icons.Rounded.Refresh, {
                 scope.launch {
@@ -106,20 +106,20 @@ private fun AdminTelemetrySectionContent(state: AppState, scope: CoroutineScope)
         }
         state.adminTelemetryError?.let { ErrorBox(it) { scope.launch { state.loadAdminTelemetry() } } }
         GlassCard(Modifier.fillMaxWidth(), padding = 14.dp) {
-            Text("Технические работы VPN", style = MaterialTheme.typography.titleMedium, color = Ab.ink)
+            Text("Технические работы контура", style = MaterialTheme.typography.titleMedium, color = Ab.ink)
             Text("Красная плашка в приложениях Artisha Connect. Если связь с сайтом пропадёт, приложение покажет её само. Это не меняет важный баннер главной.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Показывать техработы VPN", style = MaterialTheme.typography.bodyMedium, color = Ab.ink, modifier = Modifier.weight(1f))
+                Text("Показывать техработы контура", style = MaterialTheme.typography.bodyMedium, color = Ab.ink, modifier = Modifier.weight(1f))
                 Switch(vpnMaintEnabled, { vpnMaintEnabled = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Ab.accent, uncheckedTrackColor = Ab.line))
             }
             Spacer(Modifier.height(7.dp))
             AppField(vpnMaintMessage, { vpnMaintMessage = it.take(280) }, "Текст для приложения", singleLine = false)
             Spacer(Modifier.height(8.dp))
-            PrimaryButton(if (vpnMaintBusy) "Сохраняем…" else "Сохранить техработы VPN", loading = vpnMaintBusy, modifier = Modifier.fillMaxWidth(), onClick = {
+            PrimaryButton(if (vpnMaintBusy) "Сохраняем…" else "Сохранить техработы контура", loading = vpnMaintBusy, modifier = Modifier.fillMaxWidth(), onClick = {
                 scope.launch {
                     vpnMaintBusy = true
-                    try { state.api.adminSetVpnMaintenance(vpnMaintEnabled, vpnMaintMessage); state.loadAdminVpnMaintenance(); state.toast("Технические работы VPN сохранены") }
+                    try { state.api.adminSetVpnMaintenance(vpnMaintEnabled, vpnMaintMessage); state.loadAdminVpnMaintenance(); state.toast("Технические работы контура сохранены") }
                     catch (t: Throwable) { state.toast(t.message ?: "Ошибка") }
                     finally { vpnMaintBusy = false }
                 }
@@ -130,7 +130,7 @@ private fun AdminTelemetrySectionContent(state: AppState, scope: CoroutineScope)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile("Всего", (t?.total ?: 0).toString(), null, Adm.statAccent, Modifier.weight(1f))
             MetricTile("Онлайн", (t?.online ?: 0).toString(), null, Adm.statGreen, Modifier.weight(1f))
-            MetricTile("С VPN", (t?.connected ?: 0).toString(), null, Adm.statViolet, Modifier.weight(1f))
+            MetricTile("В контуре", (t?.connected ?: 0).toString(), null, Adm.statViolet, Modifier.weight(1f))
         }
         if (state.adminTelemetryLoading && t == null) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Ab.accent) }
@@ -232,10 +232,10 @@ private fun TelemetryLogDialog(client: TelemetryClient?, onClose: () -> Unit, on
                     Spacer(Modifier.height(8.dp))
                     if (client.banned) Text("⛔ Доступ к устройству ограничен: " + client.banReason, color = Ab.red, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                     Text("HW " + client.hardwareId.ifBlank { "ещё не прислан" } + "  ·  Android " + client.androidVersion.ifBlank { "—" } + " (SDK " + client.androidSdk + ")  ·  сборка " + client.buildNumber.ifBlank { "—" }, color = Ab.soft, style = MaterialTheme.typography.bodySmall)
-                    Text("Модель: " + client.deviceModel.ifBlank { "—" } + "  ·  VPN-детект: " + client.alertCount + " событий" + (if (client.lastAlertAt > 0) "  ·  последнее " + dateTime(client.lastAlertAt) else ""), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                    Text("Модель: " + client.deviceModel.ifBlank { "—" } + "  ·  сетевой детект: " + client.alertCount + " событий" + (if (client.lastAlertAt > 0) "  ·  последнее " + dateTime(client.lastAlertAt) else ""), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
                     UsageHistoryChart(client.history)
                     val samples = client.history.sumOf { it.samples }; val connSamples = client.history.sumOf { it.connected }
-                    Text("Присутствие ≈ " + (samples * 15 / 60) + " мин  ·  с VPN ≈ " + (connSamples * 15 / 60) + " мин  ·  история хранится 3 дня", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Присутствие ≈ " + (samples * 15 / 60) + " мин  ·  в контуре ≈ " + (connSamples * 15 / 60) + " мин  ·  история хранится 3 дня", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
                     val recentEvents = client.events.takeLast(8).reversed()
                     if (recentEvents.isNotEmpty()) Text(recentEvents.joinToString("\n") { dateTime(it.at) + "  ·  " + it.text }, color = Ab.soft, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
                     Spacer(Modifier.height(8.dp))
@@ -282,6 +282,6 @@ private fun UsageHistoryChart(history: List<TelemetryUsageBucket>) {
                 if (conn[i] > 0f) { val ch = conn[i] / maxValue * size.height; drawRect(Ab.green, Offset(i * bw, size.height - ch), Size(maxOf(1f, bw - 1f), ch)) }
             }
         }
-        Text("72 часа: синий — приложение запущено, зелёный — VPN подключён. История появится после первого сигнала.", color = Ab.muted, style = MaterialTheme.typography.bodySmall, fontSize = 10.sp)
+        Text("72 часа: синий — приложение запущено, зелёный — контур подключён. История появится после первого сигнала.", color = Ab.muted, style = MaterialTheme.typography.bodySmall, fontSize = 10.sp)
     }
 }

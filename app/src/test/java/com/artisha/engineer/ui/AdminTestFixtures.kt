@@ -41,7 +41,6 @@ internal fun adminTestAdminUser(
     planGb: Long = plan?.trafficGb ?: 500,
     expiresAt: Long? = System.currentTimeMillis() / 1000 + 10 * 86400,
     isSelf: Boolean = false,
-    subscriptionUrl: String = "https://vpn.example.test:1488/demo/SECRET-TOKEN-$id",
 ): AdminUser {
     val nowSec = System.currentTimeMillis() / 1000
     val days = if (expiresAt == null) 0L else ((expiresAt - nowSec) / 86400L).coerceAtLeast(0L)
@@ -49,7 +48,7 @@ internal fun adminTestAdminUser(
         base = adminTestUserDto(id = id, name = name, email = email, planGb = planGb, planDays = days, expiresAt = expiresAt),
         isOwner = false, isSelf = isSelf, ownerAppointed = false, canDemote = false,
         live = false, used = 12_000_000_000L, expiry = expiresAt ?: 0L,
-        volume = planGb * 1024L * 1024L * 1024L, plan = plan, subscriptionUrl = subscriptionUrl,
+        volume = planGb * 1024L * 1024L * 1024L, plan = plan,
     )
 }
 
