@@ -66,7 +66,7 @@ class UpdateStatusService : Service() {
         val percent = (s.progress.coerceIn(0f, 1f) * 100f).toInt()
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notify)
-            .setContentTitle("Artisha Continuum Engineer — обновление")
+            .setContentTitle("Artisha VPN Engineer — обновление")
             .setOngoing(true).setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW).setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -80,7 +80,7 @@ class UpdateStatusService : Service() {
             OtaPhase.READY_TO_INSTALL -> builder.setContentText("Скачано и проверено — готово к установке")
             OtaPhase.INSTALLING -> { builder.setContentText("Установка " + version + " · PackageInstaller"); builder.setProgress(0, 0, true) }
             OtaPhase.AWAITING_CONFIRMATION -> { builder.setContentText("Подтвердите установку в системном окне"); builder.setProgress(0, 0, true) }
-            else -> builder.setContentText("Обновление Artisha Continuum Engineer")
+            else -> builder.setContentText("Обновление Artisha VPN Engineer")
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return builder.setContentIntent(open).build()

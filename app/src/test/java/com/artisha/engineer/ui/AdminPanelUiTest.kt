@@ -47,7 +47,7 @@ class AdminPanelUiTest {
         composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Artisha Continuum").assertExists()
+        composeRule.onNodeWithText("Artisha VPN").assertExists()
         composeRule.onNodeWithText("Глобальная статистика", ignoreCase = true).assertExists()
         composeRule.onNodeWithText("Панель разработчика.", substring = true).assertExists()
         composeRule.onNodeWithText("Сетевое ядро").assertExists()

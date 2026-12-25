@@ -52,7 +52,7 @@ import com.artisha.engineer.BuildConfig
 
 /**
  * Scope flag for the Engineer admin redesign. Only the developer panel (and its dialogs) switches
- * shared primitives to the official Artisha Continuum mobile-admin look; screens outside admin keep the
+ * shared primitives to the official Artisha VPN mobile-admin look; screens outside admin keep the
  * original glass style untouched.
  */
 internal val LocalAdminSkin = compositionLocalOf { false }
@@ -178,7 +178,7 @@ internal fun AdminBreadcrumb() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Администрирование", color = Adm.dim, fontSize = 10.sp, letterSpacing = 0.2.sp)
                 Text("  /  ", color = Color(0xFF50738F), fontSize = 10.sp)
-                Text("Artisha Continuum", color = Adm.dim, fontSize = 10.sp, letterSpacing = 0.2.sp)
+                Text("Artisha VPN", color = Adm.dim, fontSize = 10.sp, letterSpacing = 0.2.sp)
             }
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0x2458E3A2)).border(1.dp, Color(0xFF70E5BC), CircleShape))
@@ -249,7 +249,7 @@ private fun AdminStatusTerminal(state: AppState, lastRefresh: Long) {
         AdminTerminalLine("S-UI API", apiLabel, apiColor)
         AdminTerminalLine("Роль", "Администратор", Adm.green)
         Spacer(Modifier.height(4.dp))
-        Text("Artisha Continuum v" + BuildConfig.VERSION_NAME, color = Color(0xFF98C8E1), fontSize = 9.sp, lineHeight = 12.sp, letterSpacing = 0.8.sp)
+        Text("Artisha VPN v" + BuildConfig.VERSION_NAME, color = Color(0xFF98C8E1), fontSize = 9.sp, lineHeight = 12.sp, letterSpacing = 0.8.sp)
         Text("Снимок обновлён " + timeAgo(lastRefresh / 1000), color = Color(0xFF6688A3), fontSize = 9.sp, lineHeight = 12.sp, letterSpacing = 0.5.sp)
     }
 }

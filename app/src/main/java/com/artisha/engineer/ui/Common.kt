@@ -97,7 +97,7 @@ fun BrandMark(size: Dp = 40.dp) {
 fun BraNdHeader(subtitle: String = "ЛИЧНЫЙ КАБИНЕТ") {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         BrandMark()
-        Column { Text("Artisha Continuum Engineer", style = MaterialTheme.typography.titleLarge, color = Ab.ink, maxLines = 1); Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Ab.muted, letterSpacing = 1.3.sp) }
+        Column { Text("Artisha VPN Engineer", style = MaterialTheme.typography.titleLarge, color = Ab.ink, maxLines = 1); Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Ab.muted, letterSpacing = 1.3.sp) }
     }
 }
 

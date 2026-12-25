@@ -72,7 +72,7 @@ private fun LandingContent(state: AppState, onTelegram: () -> Unit) {
             }
         }
         item {
-            Column { Eyebrow("ARTISHA CONTINUUM · ANDROID"); Spacer(Modifier.height(10.dp)); Text("Личный кабинет, который всегда с тобой.", style = MaterialTheme.typography.displayLarge, color = Ab.ink); Spacer(Modifier.height(12.dp)); Text("Тот же аккаунт, что и на сайте. Ключ, подписка, мониторинг и управление — в одном нативном приложении.", style = MaterialTheme.typography.bodyLarge, color = Ab.soft); Spacer(Modifier.height(12.dp)); Row(verticalAlignment = Alignment.CenterVertically) { StatusDot(if (metrics?.online == true) Ab.green else Ab.muted); Spacer(Modifier.width(7.dp)); Text(if (metrics?.online == true) "Узел ARTISHA-01 · доступен" else "Узел ARTISHA-01 · проверяем…", style = MaterialTheme.typography.labelMedium, color = Ab.soft) } }
+            Column { Eyebrow("ARTISHA VPN · ANDROID"); Spacer(Modifier.height(10.dp)); Text("Личный кабинет, который всегда с тобой.", style = MaterialTheme.typography.displayLarge, color = Ab.ink); Spacer(Modifier.height(12.dp)); Text("Тот же аккаунт, что и на сайте. Ключ, подписка, мониторинг и управление — в одном нативном приложении.", style = MaterialTheme.typography.bodyLarge, color = Ab.soft); Spacer(Modifier.height(12.dp)); Row(verticalAlignment = Alignment.CenterVertically) { StatusDot(if (metrics?.online == true) Ab.green else Ab.muted); Spacer(Modifier.width(7.dp)); Text(if (metrics?.online == true) "Узел ARTISHA-01 · доступен" else "Узел ARTISHA-01 · проверяем…", style = MaterialTheme.typography.labelMedium, color = Ab.soft) } }
         }
         state.monitor?.maintenance?.let { mm -> if (mm.enabled) item { GlassCard(color = Ab.mixAmber, line = Ab.amber.copy(alpha = 0.3f), padding = 14.dp) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Warning, null, tint = Ab.amber); Spacer(Modifier.width(10.dp)); Column { Eyebrow("ВАЖНЫЙ БАННЕР", Ab.amber); Text(mm.message, style = MaterialTheme.typography.bodySmall, color = Ab.soft) } } } } }
         item {
@@ -108,7 +108,7 @@ private fun LandingContent(state: AppState, onTelegram: () -> Unit) {
                 Spacer(Modifier.height(12.dp)); SecondaryButton("Скачать последний APK", icon = Icons.Rounded.Download, modifier = Modifier.fillMaxWidth(), onClick = { state.openUrl(latest.downloadUrl) })
             }
         } }
-        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Artisha Continuum Engineer " + BuildConfig.VERSION_NAME, color = Ab.dim, style = MaterialTheme.typography.bodySmall); Text("API " + (state.status?.version ?: "—"), color = Ab.dim, style = MaterialTheme.typography.bodySmall) } }
+        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Artisha VPN Engineer " + BuildConfig.VERSION_NAME, color = Ab.dim, style = MaterialTheme.typography.bodySmall); Text("API " + (state.status?.version ?: "—"), color = Ab.dim, style = MaterialTheme.typography.bodySmall) } }
     }
 }
 

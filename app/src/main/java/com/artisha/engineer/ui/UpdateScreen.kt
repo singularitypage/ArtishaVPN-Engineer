@@ -39,7 +39,7 @@ fun UpdateBanner(state: AppState) {
                 IconTile(Icons.Rounded.SystemUpdate, Ab.green, 36.dp); Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text(when (ota.phase) { OtaPhase.AVAILABLE -> "Доступно обновление"; OtaPhase.DOWNLOADING -> "Скачиваем обновление"; OtaPhase.VERIFYING -> "Проверяем обновление"; OtaPhase.AWAITING_CONFIRMATION -> "Подтвердите установку"; else -> "Устанавливаем обновление" }, style = MaterialTheme.typography.titleSmall, color = Ab.ink)
-                    Text("Artisha Continuum Engineer " + manifest.versionName + if (ota.phase == OtaPhase.DOWNLOADING) " · " + (ota.progress * 100f).toInt() + "%" else "", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Artisha VPN Engineer " + manifest.versionName + if (ota.phase == OtaPhase.DOWNLOADING) " · " + (ota.progress * 100f).toInt() + "%" else "", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Icon(Icons.Rounded.ChevronRight, null, tint = Ab.green)
             }
@@ -70,7 +70,7 @@ fun UpdateDialog(state: AppState) {
                         OtaPhase.IDLE, OtaPhase.CHECKING -> { LoadingBox(Modifier.height(90.dp)); Text("Проверяем последнюю версию…", color = Ab.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                         OtaPhase.UP_TO_DATE -> {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = Ab.green); Spacer(Modifier.width(8.dp)); Text("Установлена последняя версия", style = MaterialTheme.typography.titleMedium) }
-                            Spacer(Modifier.height(6.dp)); Text("Artisha Continuum Engineer " + BuildConfig.VERSION_NAME + " — проверено только что.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(6.dp)); Text("Artisha VPN Engineer " + BuildConfig.VERSION_NAME + " — проверено только что.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(12.dp)); SecondaryButton("Проверить ещё раз", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), onClick = { updater.checkForUpdates() })
                         }
                         OtaPhase.AVAILABLE -> {
@@ -94,7 +94,7 @@ fun UpdateDialog(state: AppState) {
                         }
                         OtaPhase.READY_TO_INSTALL -> {
                             Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.VerifiedUser, null, tint = Ab.green); Spacer(Modifier.width(8.dp)); Text("Готово к установке", style = MaterialTheme.typography.titleLarge) }
-                            Spacer(Modifier.height(5.dp)); val m = ota.manifest; Text("Artisha Continuum Engineer " + (m?.versionName ?: "—") + " · " + bytesHuman(ota.totalBytes) + " · SHA-256 подтверждена, подпись совпадает.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(5.dp)); val m = ota.manifest; Text("Artisha VPN Engineer " + (m?.versionName ?: "—") + " · " + bytesHuman(ota.totalBytes) + " · SHA-256 подтверждена, подпись совпадает.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(12.dp)); PrimaryButton("Установить обновление", icon = Icons.Rounded.InstallMobile, onClick = { val opened = updater.installUpdate(ctx); if (!opened) state.toast("Разрешите установку из этого приложения и вернитесь обратно.") })
                             Spacer(Modifier.height(8.dp)); Text("Откроется одно системное подтверждение «Обновить», без выбора APK и без пути к файлу.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
                         }

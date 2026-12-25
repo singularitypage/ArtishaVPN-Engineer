@@ -118,7 +118,7 @@ fun NotificationsScreen(state: AppState) {
         if (items.isEmpty()) { GlassCard { Text("Пока нет уведомлений", style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(5.dp)); Text("Здесь появятся заявки на доступ, одобрения, лимиты и другие события аккаунта.", color = Ab.muted, style = MaterialTheme.typography.bodySmall) } }
         items.forEach { n -> NotificationCard(state, n) { scope.launch { if (n.stale) { state.toast("Уведомление неактуально — событие уже обработано.") } else if (n.kind == "access_request" && n.dataUserId != null) { state.reopenAccessRequest(n) } else { if (!n.read) state.markNotificationRead(n.id); if (n.kind.startsWith("support_") && n.dataTicketId != null && state.me?.user?.isAdmin == true) state.adminSupportOpenId = n.dataTicketId } } } }
         if (confirmClear) ConfirmDialog("Удалить все уведомления?", "Все уведомления будут удалены без возможности восстановления.", "Удалить", { confirmClear = false; scope.launch { state.clearAllNotifications() } }, { confirmClear = false }, danger = true)
-        Spacer(Modifier.height(8.dp)); Text("Чтобы системные push-уведомления были видны, разреши уведомления для Artisha Continuum Engineer в настройках Android.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp)); Text("Чтобы системные push-уведомления были видны, разреши уведомления для Artisha VPN Engineer в настройках Android.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 
