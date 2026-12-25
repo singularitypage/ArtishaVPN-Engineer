@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.9.1",
-  "versionCode": 14,
-  "publishedAt": "2026-12-24T23:31:39Z",
-  "notes": "• Engineer сам обновляет ключ: /api/me перечитывается при возврате в приложение и каждые 15 секунд, пока он открыт.\n• После перевыпуска или пересоздания ключа в S-UI сразу обновляются ссылка подписки, QR-код и список протоколов — старый токен больше не застревает.\n• Перевыпуск ключа и автообновление сериализованы, чтобы устаревший ответ не вернул старую ссылку.",
+  "versionName": "1.10.0",
+  "versionCode": 15,
+  "publishedAt": "2026-12-25T00:57:35Z",
+  "notes": "• Вкладки «Панели разработчика» больше не залипают: активна ровно одна, скролл не меняет выбор.\n• Ручная смена тарифа пользователю: Лайт/Плюс/Премиум или свой срок, с применением в S-UI.\n• Админ может скопировать чужую подписку для условного теста (маскированный адрес, sensitive clipboard).",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.9.1/ArtishaVPN-Engineer-1.9.1.apk",
-      "sha256": "c0d4430e944beed8f0065f4988a7029022acd6a5d878e7f127ab0f87d98fdfed",
-      "sizeBytes": 1915116
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.10.0/ArtishaVPN-Engineer-1.10.0.apk",
+      "sha256": "61c2f9afdfb46e114448bc0e786ae98a16bb9798f4143687394cbf1ac40bd2d2",
+      "sizeBytes": 1947892
     }
   }
 }

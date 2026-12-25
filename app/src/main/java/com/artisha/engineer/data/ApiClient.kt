@@ -22,9 +22,9 @@ data class ExchangeResult(val next: String, val csrf: String)
 data class TelegramStart(val nonce: String, val url: String, val expiresIn: Long)
 data class TelegramResult(val ok: Boolean, val state: String, val next: String)
 
-class ApiClient(context: Context) {
+class ApiClient(context: Context, baseUrl: String = BuildConfig.SITE_URL) {
     private val prefs = context.getSharedPreferences("artisha_cabinet_session", Context.MODE_PRIVATE)
-    private val base = BuildConfig.SITE_URL.trimEnd('/')
+    private val base = baseUrl.trimEnd('/')
     private val cookies = linkedMapOf<String, String>()
     var csrf: String = ""
     var mobileAuthSupported: Boolean = false
@@ -154,6 +154,8 @@ class ApiClient(context: Context) {
     suspend fun markAllNotificationsRead(): JSONObject = postJson("/api/notifications/read-all")
     suspend fun deleteAllNotifications(): JSONObject = postJson("/api/notifications/delete-all")
     suspend fun adminOverview(): AdminOverview = AdminOverview.fromJson(getJson("/api/admin/overview"))
+    suspend fun adminChangeUserPlan(userId: Long, code: String, days: Long): UserPlanChangeResult =
+        UserPlanChangeResult.fromJson(postJson("/api/admin/users/$userId/plan", JSONObject().put("code", code).put("days", days)))
     suspend fun adminLive(): AdminLive = AdminLive.fromJson(getJson("/api/admin/live"))
     suspend fun adminTelemetryClients(): TelemetryList = TelemetryList.fromJson(getJson("/api/admin/desktop-clients"))
     suspend fun adminTelemetryClient(id: String): TelemetryClient = TelemetryClient.fromJson(getJson("/api/admin/desktop-clients?id=" + java.net.URLEncoder.encode(id, "UTF-8")).getJSONObject("client"))

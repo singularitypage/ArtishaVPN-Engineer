@@ -1,0 +1,99 @@
+package com.artisha.engineer.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.unit.dp
+import com.artisha.engineer.AppState
+import com.artisha.engineer.data.PlanInfo
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
+class AdminPanelScreenshotTest {
+    @get:Rule val composeRule = createComposeRule()
+    private val outputDir = File("build/screenshots").apply { mkdirs() }
+
+    private fun adminWithUsers(): AppState {
+        val state = adminTestState()
+        state.adminOverview = adminTestOverview(listOf(
+            adminTestAdminUser(2, "Иван Петров", "ivan@example.test", PlanInfo("plus", "Плюс", 1000)),
+            adminTestAdminUser(3, "Мария Орлова", "maria@example.test", PlanInfo("premium", "Премиум", 9999), planGb = 9999),
+            adminTestAdminUser(4, "Алексей Смирнов", "alexey@example.test", PlanInfo("lite", "Лайт", 500), expiresAt = null),
+        ))
+        return state
+    }
+
+    @Test fun adminUsersTabScreenshot() {
+        val state = adminWithUsers()
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Люди").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Иван Петров").assertExists()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "17-admin-users.png").absolutePath)
+    }
+
+    @Test fun adminPlanDialogScreenshot() {
+        val state = adminTestState()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test", PlanInfo("lite", "Лайт", 500), planGb = 500)
+        state.adminOverview = adminTestOverview(listOf(user))
+        composeRule.setContent {
+            ArtishaTheme {
+                AppBackground {
+                    Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+                        ChangePlanDialogContent(state, user, {})
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("plan-option-plus").performClick()
+        composeRule.onNodeWithText("90 дн.").performClick()
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "18-admin-plan-dialog.png").absolutePath)
+    }
+
+    @Test fun adminTestSubscriptionDialogScreenshot() {
+        val state = adminTestState()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test", subscriptionUrl = "https://vpn.example.test:1488/demo/SECRET-TOKEN-2")
+        composeRule.setContent {
+            ArtishaTheme {
+                AppBackground {
+                    Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+                        TestSubscriptionDialogContent(state, user, {})
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "19-admin-test-subscription.png").absolutePath)
+    }
+
+    @Test fun adminScrolledTabsScreenshot() {
+        val state = adminWithUsers()
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ADMIN_SECTION_TABS_TAG).performScrollToIndex(6)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Баннер").performClick()
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "20-admin-tabs-banner.png").absolutePath)
+    }
+}

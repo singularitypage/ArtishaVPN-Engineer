@@ -3,9 +3,17 @@ package com.artisha.engineer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,32 +46,51 @@ import com.artisha.engineer.data.AdminUser
 import com.artisha.engineer.data.ApiException
 import com.artisha.engineer.data.Invitation
 import com.artisha.engineer.data.Maintenance
+import com.artisha.engineer.data.PlanInfo
+import com.artisha.engineer.data.currentPlan
+import com.artisha.engineer.data.defaultPlanCatalog
+import com.artisha.engineer.data.initialPlanDays
+import com.artisha.engineer.data.validatePlanChange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.ceil
 
+internal const val ADMIN_SECTION_TABS_TAG = "admin-section-tabs"
+private const val PLAN_OPTION_TAG_PREFIX = "plan-option-"
+
 private enum class AdminSection(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) { Overview("Обзор", Icons.Rounded.SpaceDashboard), Users("Люди", Icons.Rounded.Group), Invites("Инвайты", Icons.Rounded.MarkEmailRead), Live("Live", Icons.Rounded.MonitorHeart), Sui("S-UI", Icons.Rounded.Dns), Support("Поддержка", Icons.Rounded.SupportAgent), Banner("Баннер", Icons.Rounded.NotificationsActive), Devices("Клиенты", Icons.Rounded.Devices) }
 
 @Composable
 fun AdminRoot(state: AppState) {
     val scope = rememberCoroutineScope()
-    var section by rememberSaveable { mutableIntStateOf(0) }
+    // Persist the section by name (not by ordinal) so a restored panel always resolves to a real tab.
+    var sectionName by rememberSaveable { mutableStateOf(AdminSection.Overview.name) }
+    val section = AdminSection.entries.firstOrNull { it.name == sectionName } ?: AdminSection.Overview
     var lastRefresh by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); state.loadAdminTelemetry(); lastRefresh = System.currentTimeMillis() }
-    LaunchedEffect(state.adminSupportOpenId) { if (state.adminSupportOpenId != null) section = AdminSection.Support.ordinal }
-    LaunchedEffect(section) { if (AdminSection.entries[section] == AdminSection.Sui) state.loadAdminSui(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport(); if (AdminSection.entries[section] == AdminSection.Devices) state.loadAdminTelemetry() }
+    LaunchedEffect(state.adminSupportOpenId) { if (state.adminSupportOpenId != null) sectionName = AdminSection.Support.name }
+    LaunchedEffect(section) {
+        when (section) {
+            AdminSection.Sui -> state.loadAdminSui()
+            AdminSection.Support -> state.loadAdminSupport()
+            AdminSection.Devices -> state.loadAdminTelemetry()
+            else -> Unit
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); state.loadAdminTelemetry(); if (AdminSection.entries[section] == AdminSection.Support) state.loadAdminSupport(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("АДМИНИСТРИРОВАНИЕ", Ab.violet); Text("Панель разработчика", style = MaterialTheme.typography.displayMedium) }; TinyIconButton(Icons.Rounded.Refresh, { scope.launch { state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); state.loadAdminTelemetry(); if (section == AdminSection.Support) state.loadAdminSupport(); lastRefresh = System.currentTimeMillis(); state.toast("Данные обновлены") } }, tint = Ab.accent, contentDescription = "Обновить") }
         Spacer(Modifier.height(4.dp)); Text("Пользователи, ключи, приглашения и живое состояние S-UI.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(14.dp))
         Spacer(Modifier.height(12.dp)); SecondaryButton(if (state.suiPanelLoading) "Открываем S-UI панель…" else "Открыть S-UI панель", icon = Icons.Rounded.OpenInNew, modifier = Modifier.fillMaxWidth(), enabled = !state.suiPanelLoading, onClick = { scope.launch { state.openSuiPanel() } })
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) { AdminSection.entries.forEachIndexed { i, s -> AdminChip(s.label, section == i) { section = i } } }
+        AdminSectionTabs(selected = section, onSelect = { sectionName = it.name })
         Spacer(Modifier.height(16.dp))
         state.adminError?.let { ErrorBox(it) { scope.launch { state.loadAdmin(); state.loadAdminLive() } }; Spacer(Modifier.height(12.dp)) }
-        when (AdminSection.entries[section]) {
+        when (section) {
             AdminSection.Overview -> AdminOverviewSection(state, scope, lastRefresh)
             AdminSection.Users -> AdminUsersSection(state, scope)
             AdminSection.Invites -> AdminInvitesSection(state, scope)
@@ -74,9 +104,96 @@ fun AdminRoot(state: AppState) {
     }
 }
 
-@Composable private fun AdminChip(label: String, selected: Boolean, onClick: () -> Unit) {
+/**
+ * One scrollable tab strip. Selection is the only persistent highlight; the pressed tint exists
+ * strictly while a pointer is down and the focus ring strictly while keyboard-focused. We draw
+ * those states ourselves (indication = null) so Material's default ripple/state layer cannot
+ * leave an extra "selected-looking" pill behind after a tap, swipe-cancel or hover.
+ */
+@Composable
+private fun AdminSectionTabs(selected: AdminSection, onSelect: (AdminSection) -> Unit) {
+    val entries = AdminSection.entries
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState, selected) {
+        // Wait for the first layout so a restored/deep-linked section can be revealed immediately.
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+        val info = listState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == selected.ordinal }
+        if (item == null) {
+            listState.animateScrollToItem(selected.ordinal)
+        } else {
+            val viewportStart = info.viewportStartOffset
+            val viewportEnd = info.viewportEndOffset - info.afterContentPadding
+            val delta = when {
+                item.offset < viewportStart -> item.offset - viewportStart
+                item.offset + item.size > viewportEnd -> item.offset + item.size - viewportEnd
+                else -> 0
+            }
+            // Do not touch the scroll position when the selected pill is already fully visible.
+            if (delta != 0) listState.animateScrollBy(delta.toFloat())
+        }
+    }
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth().selectableGroup().testTag(ADMIN_SECTION_TABS_TAG),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        contentPadding = PaddingValues(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(entries, key = { it.name }) { item ->
+            AdminChoicePill(
+                label = item.label,
+                selected = selected == item,
+                role = Role.Tab,
+                onClick = { onSelect(item) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdminChoicePill(
+    label: String,
+    selected: Boolean,
+    role: Role,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val shape = RoundedCornerShape(50)
-    Box(Modifier.clip(shape).background(if (selected) Ab.accent else Ab.surface).border(1.dp, if (selected) Ab.accent else Ab.line, shape).clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 8.dp)) { Text(label, color = if (selected) Color(0xFF031322) else Ab.soft, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
+    val background = when {
+        selected -> Ab.accent
+        pressed && enabled -> Ab.surfaceHigh
+        else -> Ab.surface
+    }
+    val foreground = when {
+        selected -> Color(0xFF031322)
+        pressed && enabled -> Ab.ink
+        else -> if (enabled) Ab.soft else Ab.dim
+    }
+    val outline = when {
+        focused && enabled -> Ab.accent
+        selected -> Ab.accent
+        else -> Ab.line
+    }
+    Box(
+        modifier.heightIn(min = 40.dp).clip(shape).background(background).border(1.dp, outline, shape)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = role,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }
 
 @Composable private fun AdminOverviewSection(state: AppState, scope: kotlinx.coroutines.CoroutineScope, lastRefresh: Long) {
@@ -126,10 +243,16 @@ fun AdminRoot(state: AppState) {
     var issuedCode by remember(uid) { mutableStateOf<String?>(null) }
     var issuedExpiry by remember(uid) { mutableStateOf(0L) }
     var editLimits by remember { mutableStateOf(false) }
+    var changePlan by remember { mutableStateOf(false) }
+    var testConfigOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val plans = state.adminOverview?.plans?.takeIf { it.isNotEmpty() } ?: defaultPlanCatalog()
+    val currentPlan = user.currentPlan(plans)
     fun applyAdmin(path: String, body: JSONObject = JSONObject(), onOk: (JSONObject) -> Unit = {}) { scope.launch { busy = true; try { val o = state.api.adminPost(path, body); state.loadAdmin(); state.loadAdminLive(); onOk(o); state.toast("Готово") } catch (e: ApiException) { state.toast(e.message) } catch (t: Throwable) { state.toast(t.message ?: "Ошибка") } finally { busy = false } } }
     if (confirmDelete) ConfirmDialog("Удалить пользователя?", "Аккаунт " + b.email + " будет удалён вместе с ключом S-UI. Это действие нельзя отменить.", "Удалить", danger = true, onDismiss = { confirmDelete = false }, onConfirm = { confirmDelete = false; applyAdmin("/api/admin/users/" + uid + "/reject") { onClose() } })
     if (editLimits) LimitsDialog(state, user, onClose = { editLimits = false })
+    if (changePlan) ChangePlanDialog(state, user, onClose = { changePlan = false })
+    if (testConfigOpen) TestSubscriptionDialog(state, user, onClose = { testConfigOpen = false })
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 50.dp, bottom = 16.dp), contentAlignment = Alignment.BottomCenter) {
             GlassCard(Modifier.fillMaxWidth(), color = Color(0xFF0C1E32), line = Ab.lineBright, padding = 18.dp) {
@@ -137,7 +260,13 @@ fun AdminRoot(state: AppState) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Eyebrow("ПОЛЬЗОВАТЕЛЬ #" + b.id, Ab.violet); Text(b.displayName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(b.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall) }; TinyIconButton(Icons.Rounded.Close, onClose) }
                     Spacer(Modifier.height(10.dp)); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pill(roleLabel(b.role), if (b.isAdmin) Ab.violet else Ab.accent); Pill(accessStateLabel(b.accessState), stateColor(b.accessState)); if (user.isOwner) Pill("Владелец защищён", Ab.violet) }
                     Spacer(Modifier.height(12.dp))
-                    GlassCard(padding = 12.dp) { ProfileLine("Тариф", b.planGb.toString() + " ГБ · " + if (b.planDays > 0) b.planDays.toString() + " дн." else "без срока"); ProfileLine("Использовано", bytesHuman(user.used) + " из " + bytesHuman(user.volume)); ProfileLine("Срок", if (b.planExpiresAt != null) dateTime(b.planExpiresAt) else "не задан"); ProfileLine("S-UI ключ", if (b.suiClientId != null) "#" + b.suiClientId!! + if (user.live) " · live" else "" else "не выпущен"); ProfileLine("Настоящее имя", b.realName.ifBlank { "—" }); ProfileLine("Создан", dateTime(b.createdAt)); ProfileLine("Последний вход", b.lastLoginAt?.let { dateTime(it) } ?: "—") }
+                    GlassCard(padding = 12.dp) { ProfileLine("Тариф", currentPlan.label + " · " + b.planGb.toString() + " ГБ · " + if (b.planDays > 0) b.planDays.toString() + " дн." else "без срока"); ProfileLine("Использовано", bytesHuman(user.used) + " из " + bytesHuman(user.volume)); ProfileLine("Срок", if (b.planExpiresAt != null) dateTime(b.planExpiresAt) else "не задан"); ProfileLine("S-UI ключ", if (b.suiClientId != null) "#" + b.suiClientId!! + if (user.live) " · live" else "" else "не выпущен"); ProfileLine("Настоящее имя", b.realName.ifBlank { "—" }); ProfileLine("Создан", dateTime(b.createdAt)); ProfileLine("Последний вход", b.lastLoginAt?.let { dateTime(it) } ?: "—") }
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton("Изменить тариф", icon = Icons.Rounded.SwapHoriz, modifier = Modifier.fillMaxWidth(), onClick = { changePlan = true })
+                    if (!user.isSelf && (b.suiClientId != null || user.subscriptionUrl.isNotBlank())) {
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryButton("Взять подписку для теста", icon = Icons.Rounded.ContentCopy, modifier = Modifier.fillMaxWidth(), color = Ab.amber, onClick = { testConfigOpen = true })
+                    }
                     if (issuedCode != null) { Spacer(Modifier.height(12.dp)); GlassCard(color = Ab.mixGreen, line = Ab.green.copy(alpha = 0.3f), padding = 14.dp) { Eyebrow("КОД ДОСТУПА", Ab.green); Text(issuedCode ?: "", style = MaterialTheme.typography.displaySmall, color = Ab.green, letterSpacing = 3.sp); Text("Действует до " + dateTime(issuedExpiry), color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(7.dp)); Text("Скопировать код", color = Ab.accent, modifier = Modifier.clickable { clipboard.setText(AnnotatedString(issuedCode ?: "")); state.toast("Код скопирован") }, style = MaterialTheme.typography.labelMedium) } }
                     Spacer(Modifier.height(14.dp))
                     if (b.role == "admin") {
@@ -151,7 +280,7 @@ fun AdminRoot(state: AppState) {
                         }
                         if (b.status == "suspended") { SecondaryButton("Восстановить доступ", icon = Icons.Rounded.Restore, modifier = Modifier.fillMaxWidth(), onClick = { applyAdmin("/api/admin/users/" + uid + "/approve") }); Spacer(Modifier.height(8.dp)) }
                         if (b.status == "active") { SecondaryButton("Перевыпустить ключ", icon = Icons.Rounded.Autorenew, modifier = Modifier.fillMaxWidth(), onClick = { applyAdmin("/api/admin/users/" + uid + "/rotate") }); Spacer(Modifier.height(8.dp)); SecondaryButton("Приостановить доступ", icon = Icons.Rounded.Block, modifier = Modifier.fillMaxWidth(), color = Ab.amber, onClick = { applyAdmin("/api/admin/users/" + uid + "/suspend") }); Spacer(Modifier.height(8.dp)) }
-                        SecondaryButton("Изменить лимиты", icon = Icons.Rounded.Tune, modifier = Modifier.fillMaxWidth(), onClick = { editLimits = true }); Spacer(Modifier.height(8.dp))
+                        SecondaryButton("Индивидуальные лимиты", icon = Icons.Rounded.Tune, modifier = Modifier.fillMaxWidth(), onClick = { editLimits = true }); Spacer(Modifier.height(8.dp))
                         SecondaryButton("Сделать администратором", icon = Icons.Rounded.AdminPanelSettings, modifier = Modifier.fillMaxWidth(), onClick = { applyAdmin("/api/admin/users/" + uid + "/role", JSONObject().put("role", "admin")) }); Spacer(Modifier.height(8.dp))
                         SecondaryButton("Удалить аккаунт", icon = Icons.Rounded.DeleteForever, modifier = Modifier.fillMaxWidth(), color = Ab.red, onClick = { confirmDelete = true })
                     }
@@ -169,19 +298,237 @@ fun AdminRoot(state: AppState) {
     var gb by remember(user.id) { mutableStateOf(user.base.planGb.toString()) }
     var days by remember(user.id) { mutableStateOf(if (user.base.planExpiresAt != null) ceil((user.base.planExpiresAt - System.currentTimeMillis() / 1000).coerceAtLeast(0) / 86400.0).toLong().toString() else "0") }
     var busy by remember { mutableStateOf(false) }; var err by remember { mutableStateOf<String?>(null) }
-    Dialog(onDismissRequest = onClose) {
-        GlassCard(color = Color(0xFF0C1E32), line = Ab.lineBright) {
-            Text("Тариф и лимиты пользователя", style = MaterialTheme.typography.titleLarge); Text(user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Лайт" to "500", "Плюс" to "1000", "Премиум" to "9999").forEach { (name, value) ->
-                    SecondaryButton(name, modifier = Modifier.weight(1f), onClick = { gb = value; days = "30" })
+    Dialog(onDismissRequest = { if (!busy) onClose() }) {
+        GlassCard(Modifier.heightIn(max = 680.dp), color = Color(0xFF0C1E32), line = Ab.lineBright) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Индивидуальные лимиты", style = MaterialTheme.typography.titleLarge); Text(user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp))
+                AppField(gb, { gb = it.filter { c -> c.isDigit() }; err = null }, "Трафик, ГБ", enabled = !busy, keyboardType = KeyboardType.Number); Spacer(Modifier.height(8.dp)); AppField(days, { days = it.filter { c -> c.isDigit() }; err = null }, "Срок, дней от сегодня (0 = бессрочно)", enabled = !busy, keyboardType = KeyboardType.Number)
+                Spacer(Modifier.height(6.dp)); Text("Произвольный объём трафика и срок для профиля и S-UI-клиента. Тарифный пакет меняется отдельно — кнопкой «Изменить тариф».", color = Ab.muted, style = MaterialTheme.typography.bodySmall); err?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }; Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SecondaryButton("Отмена", modifier = Modifier.weight(1f), enabled = !busy, onClick = onClose); SecondaryButton(if (busy) "Сохраняем…" else "Сохранить", modifier = Modifier.weight(1f), color = Ab.accent, enabled = !busy, onClick = { val p = gb.toLongOrNull(); val d = days.toLongOrNull(); if (p == null || p !in 1..1000000 || d == null || d < 0) { err = "Проверь значения полей"; return@SecondaryButton }; scope.launch { busy = true; err = null; try { val exp = if (d == 0L) 0L else System.currentTimeMillis() / 1000 + d * 86400; state.api.adminPost("/api/admin/users/" + user.id + "/limits", JSONObject().put("plan_gb", p).put("expires_at", exp)); state.loadAdmin(); state.loadAdminSui(); state.toast("Индивидуальные лимиты сохранены"); onClose() } catch (e: CancellationException) { throw e } catch (e: ApiException) { err = e.message } catch (t: Throwable) { err = t.message } finally { busy = false } } }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanOptionRow(plan: PlanInfo, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (selected) Ab.accent.copy(alpha = 0.14f) else Ab.bg.copy(alpha = 0.45f))
+            .border(1.dp, if (selected) Ab.accent else Ab.line, shape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .testTag(PLAN_OPTION_TAG_PREFIX + plan.code)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = Ab.accent,
+                unselectedColor = Ab.muted,
+                disabledSelectedColor = Ab.accent.copy(alpha = 0.5f),
+                disabledUnselectedColor = Ab.dim,
+            ),
+        )
+        Spacer(Modifier.width(4.dp))
+        Column(Modifier.weight(1f)) {
+            Text(plan.label, color = Ab.ink, style = MaterialTheme.typography.titleSmall)
+            Text(plan.trafficGb.toString() + " ГБ трафика", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+internal fun ChangePlanDialog(state: AppState, user: AdminUser, onClose: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
+            ChangePlanDialogContent(state, user, onClose, busy = busy, onBusyChange = { busy = it })
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+internal fun ChangePlanDialogContent(
+    state: AppState,
+    user: AdminUser,
+    onClose: () -> Unit,
+    busy: Boolean = false,
+    onBusyChange: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val plans = state.adminOverview?.plans?.takeIf { it.isNotEmpty() } ?: defaultPlanCatalog()
+    val nowSec = remember(user.id) { System.currentTimeMillis() / 1000 }
+    val current = user.currentPlan(plans)
+    var selectedCode by remember(user.id) { mutableStateOf(current.code) }
+    var daysText by remember(user.id) { mutableStateOf(initialPlanDays(user.base.planExpiresAt, nowSec).toString()) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val parsedDays = daysText.toLongOrNull()
+    val validation = validatePlanChange(selectedCode, parsedDays, plans)
+    val selectedPlan = plans.firstOrNull { it.code == selectedCode } ?: current
+    GlassCard(modifier.widthIn(max = 440.dp).heightIn(max = 720.dp), color = Color(0xFF0C1E32), line = Ab.lineBright) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Eyebrow("ТАРИФНЫЙ ПАКЕТ", Ab.violet)
+                        Text("Изменить тариф", style = MaterialTheme.typography.titleLarge)
+                        Text(user.base.displayName + " · " + user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    TinyIconButton(Icons.Rounded.Close, { if (!busy) onClose() }, contentDescription = "Закрыть")
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Сейчас: " + current.label + " · " + user.base.planGb + " ГБ" + (user.base.planExpiresAt?.let { " · до " + dateShort(it) } ?: " · бессрочно"), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                plans.forEach { plan ->
+                    PlanOptionRow(plan = plan, selected = plan.code == selectedCode, enabled = !busy, onClick = { selectedCode = plan.code; err = null })
+                    Spacer(Modifier.height(6.dp))
+                }
+                Spacer(Modifier.height(2.dp))
+                Text("Срок действия", color = Ab.ink, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(30L, 90L, 180L, 365L, 0L).forEach { value ->
+                        AdminChoicePill(
+                            label = if (value == 0L) "Бессрочно" else "$value дн.",
+                            selected = parsedDays == value,
+                            role = Role.RadioButton,
+                            enabled = !busy,
+                            onClick = { daysText = value.toString(); err = null },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                AppField(daysText, { daysText = it.filter { ch -> ch.isDigit() }.take(4); err = null }, "Срок, дней (0 — бессрочно)", enabled = !busy, keyboardType = KeyboardType.Number)
+                Spacer(Modifier.height(5.dp))
+                when {
+                    validation != null -> Text(validation, color = Ab.red, style = MaterialTheme.typography.bodySmall)
+                    parsedDays == 0L -> Text("Новый срок: бессрочно", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                    parsedDays != null -> Text("Новый срок: до " + dateShort(nowSec + parsedDays * 86400), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                }
+                err?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }
+                Spacer(Modifier.height(10.dp))
+                Text("Срок отсчитывается от текущего момента. Тариф применяется к профилю и S-UI-клиенту; ключ не перевыпускается.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("Отмена", modifier = Modifier.weight(1f), enabled = !busy, onClick = onClose)
+                    SecondaryButton(if (busy) "Применяем…" else "Применить тариф", modifier = Modifier.weight(1f), enabled = !busy && validation == null && parsedDays != null, color = Ab.accent, onClick = {
+                        val days = parsedDays
+                        val problem = validatePlanChange(selectedCode, days, plans)
+                        if (problem != null || days == null) { err = problem ?: "Укажи срок в целых днях"; return@SecondaryButton }
+                        scope.launch {
+                            onBusyChange(true)
+                            err = null
+                            try {
+                                val result = state.changeUserPlan(user.id, selectedCode, days)
+                                val refreshed = state.adminError == null
+                                val name = result.plan?.label?.takeIf { it.isNotBlank() } ?: selectedPlan.label
+                                val traffic = result.trafficGb.takeIf { it > 0 } ?: selectedPlan.trafficGb
+                                val expiry = if (result.expiresAt > 0) "до " + dateShort(result.expiresAt) else "бессрочно"
+                                val message = if (refreshed) "Тариф «$name» применён: $traffic ГБ, $expiry" else "Тариф изменён, но список не обновился — нажми «Обновить»"
+                                onClose()
+                                state.toast(message)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: ApiException) {
+                                err = e.message
+                            } catch (t: Throwable) {
+                                err = t.message ?: "Не удалось изменить тариф"
+                            } finally {
+                                onBusyChange(false)
+                            }
+                        }
+                    })
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            AppField(gb, { gb = it.filter { c -> c.isDigit() } }, "Трафик, ГБ", keyboardType = KeyboardType.Number); Spacer(Modifier.height(8.dp)); AppField(days, { days = it.filter { c -> c.isDigit() } }, "Срок, дней от сегодня (0 = бессрочно)", keyboardType = KeyboardType.Number)
-            Spacer(Modifier.height(6.dp)); Text("Новые лимиты применяются и к S-UI-клиенту, и к профилю.", color = Ab.muted, style = MaterialTheme.typography.bodySmall); err?.let { Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }; Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SecondaryButton("Отмена", modifier = Modifier.weight(1f), onClick = onClose); SecondaryButton(if (busy) "Сохраняем…" else "Сохранить", modifier = Modifier.weight(1f), color = Ab.accent, onClick = { val p = gb.toLongOrNull(); val d = days.toLongOrNull(); if (p == null || p !in 1..1000000 || d == null || d < 0) { err = "Проверь значения полей"; return@SecondaryButton }; scope.launch { busy = true; err = null; try { val exp = if (d == 0L) 0L else System.currentTimeMillis() / 1000 + d * 86400; state.api.adminPost("/api/admin/users/" + user.id + "/limits", JSONObject().put("plan_gb", p).put("expires_at", exp)); state.loadAdmin(); state.toast("Лимиты сохранены"); onClose() } catch (e: ApiException) { err = e.message } catch (t: Throwable) { err = t.message } finally { busy = false } } }) }
+    }
+}
+
+/**
+ * Admin-only test helper: another user's active subscription link is deliberately never shown
+ * in full or logged. The dialog explains the risk, renders only a masked prefix and copies the
+ * secret to clipboard marked as sensitive (Android 13+). It never rotates or changes the key.
+ */
+@Composable
+internal fun TestSubscriptionDialog(state: AppState, user: AdminUser, onClose: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = { if (!busy) onClose() }) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
+            TestSubscriptionDialogContent(state, user, onClose, busy = busy, onBusyChange = { busy = it })
         }
+    }
+}
+
+@Composable
+internal fun TestSubscriptionDialogContent(
+    state: AppState,
+    user: AdminUser,
+    onClose: () -> Unit,
+    busy: Boolean = false,
+    onBusyChange: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val url = user.subscriptionUrl.trim()
+    var copied by remember(user.id, url) { mutableStateOf(false) }
+    GlassCard(modifier.widthIn(max = 440.dp).heightIn(max = 680.dp), color = Color(0xFF0C1E32), line = Ab.amber.copy(alpha = 0.42f)) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Eyebrow("ТЕСТОВЫЙ ДОСТУП", Ab.amber)
+                        Text("Чужой конфиг для теста", style = MaterialTheme.typography.titleLarge)
+                        Text(user.base.displayName + " · " + user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    TinyIconButton(Icons.Rounded.Close, { if (!busy) onClose() }, contentDescription = "Закрыть")
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ab.mixAmber).border(1.dp, Ab.amber.copy(alpha = 0.28f), RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Warning, null, tint = Ab.amber, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Это действующий ключ другого пользователя. Используй подписку только временно и для условного теста. Не пересылай и не публикуй ссылку.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (url.isBlank()) {
+                    Text("Ссылка подписки сейчас недоступна. У пользователя нет выпущенного ключа S-UI либо S-UI не вернула клиентов.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                    state.adminError?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(if (busy) "Обновляем…" else "Обновить данные", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                        scope.launch {
+                            onBusyChange(true)
+                            state.loadAdmin()
+                            state.loadAdminSui()
+                            onBusyChange(false)
+                        }
+                    })
+                } else {
+                    Text("Ссылка подписки", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(3.dp))
+                    Text(maskSubscriptionUrl(url), color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Полная ссылка содержит секретный токен и будет помещена в буфер обмена как конфиденциальные данные. Ключ не перевыпускается и остаётся активным у владельца.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(10.dp))
+                    PrimaryButton(
+                        if (copied) "Скопировано — можно вставить" else "Скопировать подписку",
+                        icon = if (copied) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                        onClick = {
+                            copySensitiveText(context, "Artisha VPN · тестовая подписка", url)
+                            copied = true
+                            state.toast("Подписка для теста скопирована. Используй временно и не пересылай.")
+                        },
+                    )
+                    if (copied) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("Ссылка в буфере обмена. Вставь её в тестовый VPN-клиент, а после теста очисти буфер, если он синхронизируется с другими устройствами.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                SecondaryButton("Закрыть", modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onClose)
+            }
     }
 }
 

@@ -26,6 +26,7 @@ import com.artisha.engineer.data.SupportTicketSummary
 import com.artisha.engineer.data.TelemetryClient
 import com.artisha.engineer.data.TelemetryList
 import com.artisha.engineer.data.UnauthorizedException
+import com.artisha.engineer.data.UserPlanChangeResult
 import com.artisha.engineer.ota.AppUpdater
 import java.net.URLEncoder
 import kotlinx.coroutines.launch
@@ -76,6 +77,10 @@ class AppState(val context: Context) {
     private val meReloadMutex = Mutex()
     /** Test seam: lets unit tests supply notification snapshots without the network. */
     internal var notificationFeedLoader: (suspend () -> com.artisha.engineer.data.NotificationFeed)? = null
+    /** Test seams for admin flows; production always uses the real ApiClient. */
+    internal var adminOverviewSource: (suspend () -> AdminOverview)? = null
+    internal var adminSuiSource: (suspend () -> SuiSnapshot)? = null
+    internal var adminPlanUpdater: (suspend (userId: Long, code: String, days: Long) -> UserPlanChangeResult)? = null
     var previewNoNetwork by mutableStateOf(false)
     var googleWebOpen by mutableStateOf(false)
     var googleWebInvite by mutableStateOf("")
@@ -177,9 +182,10 @@ class AppState(val context: Context) {
     }
 
     suspend fun loadAdmin() {
-        if (previewNoNetwork) return
+        val source = adminOverviewSource
+        if (previewNoNetwork && source == null) return
         adminLoading = true; adminError = null
-        try { adminOverview = api.adminOverview(); adminError = null }
+        try { adminOverview = source?.invoke() ?: api.adminOverview(); adminError = null }
         catch (t: Throwable) { adminError = msg(t) }
         finally { adminLoading = false }
     }
@@ -188,9 +194,24 @@ class AppState(val context: Context) {
         try { adminLive = api.adminLive(); adminError = null }
         catch (t: Throwable) { adminError = msg(t) }
     }
+    /**
+     * Changes a tariff package through the dedicated backend endpoint. This is intentionally
+     * separate from `/limits`: packages are validated server-side (code + 0..3650 days) and
+     * apply to both the profile and the linked S-UI client. Errors propagate to the dialog
+     * so it can show them inline; the overview and S-UI snapshot are refreshed afterwards.
+     */
+    suspend fun changeUserPlan(userId: Long, code: String, days: Long): UserPlanChangeResult {
+        val result = try {
+            adminPlanUpdater?.invoke(userId, code, days) ?: api.adminChangeUserPlan(userId, code, days)
+        } catch (e: UnauthorizedException) { me = null; throw e }
+        loadAdmin()
+        loadAdminSui()
+        return result
+    }
     suspend fun loadAdminSui() {
-        if (previewNoNetwork) return
-        try { adminSui = api.adminSuiSnapshot(); adminSuiError = null }
+        val source = adminSuiSource
+        if (previewNoNetwork && source == null) return
+        try { adminSui = source?.invoke() ?: api.adminSuiSnapshot(); adminSuiError = null }
         catch (t: Throwable) { adminSuiError = msg(t) }
     }
     suspend fun loadAdminTelemetry(quiet: Boolean = false): Boolean {

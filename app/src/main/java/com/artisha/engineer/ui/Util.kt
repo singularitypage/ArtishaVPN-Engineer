@@ -1,5 +1,11 @@
 package com.artisha.engineer.ui
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,10 +37,37 @@ fun actionTitle(action: String): String = when (action) {
     "manual_account_created" -> "Создан вручную"; "admin_granted" -> "Назначен администратор"; "admin_demoted" -> "Снят администратор"
     "invite_created" -> "Приглашение создано"; "invite_revoked" -> "Приглашение отозвано"
     "key_issued" -> "Ключ выпущен"; "key_revoked" -> "Ключ отозван"; "key_rotated_by_admin" -> "Ключ перевыпущен админом"
-    "user_limits_changed" -> "Лимиты изменены"; "maintenance_enabled" -> "Баннер включён"; "maintenance_disabled" -> "Баннер выключен"
+    "user_limits_changed" -> "Лимиты изменены"; "user_plan_changed" -> "Тариф изменён"; "maintenance_enabled" -> "Баннер включён"; "maintenance_disabled" -> "Баннер выключен"
     "sui_stopped" -> "S-UI остановлен"; "sui_started" -> "S-UI запущен"; "core_restarted" -> "Ядро перезапущено"
     else -> action
 }
+
+/**
+ * Shows only the endpoint/prefix of an admin subscription link. The token is never rendered in
+ * the test dialog (and this helper is not for logs); the full value is only copied to clipboard.
+ */
+fun maskSubscriptionUrl(url: String): String {
+    val trimmed = url.trim()
+    if (trimmed.isEmpty()) return ""
+    val schemeEnd = trimmed.indexOf("://")
+    val prefixEnd = if (schemeEnd >= 0) schemeEnd + 3 else 0
+    val withoutQuery = trimmed.substringBefore('?').substringBefore('#')
+    val pathStart = withoutQuery.indexOf('/', prefixEnd)
+    if (pathStart < 0) return withoutQuery + "/…"
+    val lastSlash = withoutQuery.lastIndexOf('/')
+    return if (lastSlash >= pathStart) withoutQuery.substring(0, lastSlash) + "/…" else withoutQuery + "/…"
+}
+
+/** Copies a VPN secret and marks it sensitive on Android 13+ so the clipboard preview hides it. */
+fun copySensitiveText(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    val clip = ClipData.newPlainText(label, text)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    }
+    clipboard.setPrimaryClip(clip)
+}
+
 fun roleLabel(role: String): String = if (role == "admin") "Администратор" else "Пользователь"
 fun accessStateLabel(state: String): String = when (state) {
     "active" -> "Активен"; "profile_required" -> "Нужна анкета"; "awaiting_code" -> "Ждёт код"; "suspended" -> "Приостановлен"; "rejected" -> "Заявка отклонена"; else -> state

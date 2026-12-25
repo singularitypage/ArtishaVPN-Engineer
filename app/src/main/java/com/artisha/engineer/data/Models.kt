@@ -132,20 +132,23 @@ data class AdminCounts(val total: Int, val active: Int, val pending: Int, val su
 data class AdminUser(
     val base: UserDto, val isOwner: Boolean, val isSelf: Boolean, val ownerAppointed: Boolean,
     val canDemote: Boolean, val live: Boolean, val used: Long, val expiry: Long, val volume: Long,
+    val plan: PlanInfo? = null, val subscriptionUrl: String = "",
 ) {
     val id: Long get() = base.id
-    companion object { fun fromJson(o: JSONObject): AdminUser = AdminUser(UserDto.fromJson(o), o.bool("is_owner"), o.bool("is_self"), o.bool("owner_appointed"), o.bool("can_demote"), o.bool("live"), o.optLong("used"), o.optLong("expiry"), o.optLong("volume")) }
+    companion object { fun fromJson(o: JSONObject): AdminUser = AdminUser(UserDto.fromJson(o), o.bool("is_owner"), o.bool("is_self"), o.bool("owner_appointed"), o.bool("can_demote"), o.bool("live"), o.optLong("used"), o.optLong("expiry"), o.optLong("volume"), o.optJSONObject("plan")?.let { PlanInfo.fromJson(it) }, o.s("subscription_url")) }
 }
 data class AdminOverview(
     val users: List<AdminUser>, val invitations: List<Invitation>, val counts: AdminCounts,
     val audit: List<AuditEntry>, val nodeOnline: Boolean, val coreApiOnline: Boolean,
+    val plans: List<PlanInfo> = emptyList(),
 ) {
     companion object { fun fromJson(o: JSONObject): AdminOverview {
         val us = mutableListOf<AdminUser>(); o.optJSONArray("users")?.let { a -> for (i in 0 until a.length()) us.add(AdminUser.fromJson(a.getJSONObject(i))) }
         val iv = mutableListOf<Invitation>(); o.optJSONArray("invitations")?.let { a -> for (i in 0 until a.length()) iv.add(Invitation.fromJson(a.getJSONObject(i))) }
         val au = mutableListOf<AuditEntry>(); o.optJSONArray("audit")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { x -> au.add(AuditEntry(x.optLong("at"), x.longOrNull("actor_id"), x.s("action"), x.s("target"), x.s("details"))) } }
+        val pl = mutableListOf<PlanInfo>(); o.optJSONArray("plans")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { pl.add(PlanInfo.fromJson(it)) } }
         val c = o.optJSONObject("counts")
-        return AdminOverview(us, iv, AdminCounts(c?.optInt("total") ?: 0, c?.optInt("active") ?: 0, c?.optInt("pending") ?: 0, c?.optInt("suspended") ?: 0, c?.optInt("keys") ?: 0, c?.optInt("invites_active") ?: 0), au, o.bool("node_online"), o.bool("core_api_online"))
+        return AdminOverview(us, iv, AdminCounts(c?.optInt("total") ?: 0, c?.optInt("active") ?: 0, c?.optInt("pending") ?: 0, c?.optInt("suspended") ?: 0, c?.optInt("keys") ?: 0, c?.optInt("invites_active") ?: 0), au, o.bool("node_online"), o.bool("core_api_online"), pl)
     } }
 }
 data class CoreInfo(

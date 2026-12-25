@@ -4,12 +4,19 @@
 
 - **Название:** ArtishaVPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.9.1 (versionCode 14)
+- **Версия:** 1.10.0 (versionCode 15)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
 - **Подпись:** release-ключ ArtishaVPN (RSA-4096, APK Signature Scheme v2)
 - **OTA:** GitHub Releases → latest.json → APK с проверкой размера, SHA-256, package, versionCode и сертификата
+
+## Панель разработчика (v1.10.0)
+
+- **Вкладки** переведены на `LazyRow` с запоминаемым скроллом и `selectable`-ролью: активна ровно одна вкладка, залипшего ripple больше нет, прокрутка не меняет выбор.
+- **Ручное изменение тарифа:** в карточке человека → «Изменить тариф» — пакеты Лайт/Плюс/Премиум и срок 30/90/180/365 дней либо свой до 3650 дней. Запрос идёт в `POST /api/admin/users/{id}/plan`, после успеха обновляются сводка и S-UI.
+- **Взять подписку для теста:** в карточке другого пользователя админ может открыть предупреждение, увидеть маскированный адрес и скопировать полную ссылку подписки (Android 13+ — sensitive clipboard). Токен не отображается в UI/логах, ключ не перевыпускается.
+- 50 тестов, 0 падений; скриншоты `17-admin-users.png`, `18-admin-plan-dialog.png`, `19-admin-test-subscription.png`, `20-admin-tabs-banner.png`.
 
 ## Автообновление ключа (v1.9.1)
 
