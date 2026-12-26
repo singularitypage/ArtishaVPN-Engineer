@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminOverview
+import com.artisha.engineer.data.AdminUserConfigs
 import com.artisha.engineer.data.AndroidLatest
 import com.artisha.engineer.data.AppNotification
 import com.artisha.engineer.data.ApiClient
@@ -81,6 +82,7 @@ class AppState(val context: Context) {
     internal var adminOverviewSource: (suspend () -> AdminOverview)? = null
     internal var adminSuiSource: (suspend () -> SuiSnapshot)? = null
     internal var adminPlanUpdater: (suspend (userId: Long, code: String, days: Long) -> UserPlanChangeResult)? = null
+    internal var adminUserConfigsLoader: (suspend (Long) -> AdminUserConfigs)? = null
     var previewNoNetwork by mutableStateOf(false)
     var googleWebOpen by mutableStateOf(false)
     var googleWebInvite by mutableStateOf("")
@@ -208,6 +210,14 @@ class AppState(val context: Context) {
         loadAdminSui()
         return result
     }
+    /** Loads one user's personal configs only on explicit admin action (the overview stays secret-free). */
+    suspend fun loadAdminUserConfigs(userId: Long): AdminUserConfigs {
+        val source = adminUserConfigsLoader
+        if (previewNoNetwork && source == null) throw IllegalStateException("Конфиги недоступны в офлайн-предпросмотре")
+        return try { source?.invoke(userId) ?: api.adminUserConfigs(userId) }
+        catch (e: UnauthorizedException) { me = null; throw e }
+    }
+
     suspend fun loadAdminSui() {
         val source = adminSuiSource
         if (previewNoNetwork && source == null) return

@@ -38,8 +38,18 @@ fun actionTitle(action: String): String = when (action) {
     "invite_created" -> "Приглашение создано"; "invite_revoked" -> "Приглашение отозвано"
     "key_issued" -> "Ключ выпущен"; "key_revoked" -> "Ключ отозван"; "key_rotated_by_admin" -> "Ключ перевыпущен админом"
     "user_limits_changed" -> "Лимиты изменены"; "user_plan_changed" -> "Тариф изменён"; "maintenance_enabled" -> "Баннер включён"; "maintenance_disabled" -> "Баннер выключен"
-    "sui_stopped" -> "S-UI остановлен"; "sui_started" -> "S-UI запущен"; "core_restarted" -> "Ядро перезапущено"
+    "sui_stopped" -> "S-UI остановлен"; "admin_viewed_user_configs" -> "Просмотр конфигов пользователя"; "sui_started" -> "S-UI запущен"; "core_restarted" -> "Ядро перезапущено"
     else -> action
+}
+
+/** Copies a VPN secret and marks it sensitive on Android 13+ so the clipboard preview hides it. */
+fun copySensitiveText(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    val clip = ClipData.newPlainText(label, text)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    }
+    clipboard.setPrimaryClip(clip)
 }
 
 fun roleLabel(role: String): String = if (role == "admin") "Администратор" else "Пользователь"

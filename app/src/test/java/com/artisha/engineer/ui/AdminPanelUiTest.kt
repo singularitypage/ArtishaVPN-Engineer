@@ -16,11 +16,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.artisha.engineer.AppState
 import com.artisha.engineer.data.ApiException
+import com.artisha.engineer.data.AdminUserConfigs
 import com.artisha.engineer.data.PlanInfo
 import com.artisha.engineer.data.SuiSnapshot
 import com.artisha.engineer.data.UserPlanChangeResult
@@ -204,6 +206,7 @@ class AdminPanelUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Изменить тариф").assertIsDisplayed()
+        composeRule.onNodeWithText("Конфиги пользователя").assertIsDisplayed()
         composeRule.onNodeWithText("Взять подписку для теста").assertDoesNotExist()
         composeRule.onNodeWithText("Индивидуальные лимиты").assertIsDisplayed()
         composeRule.onNodeWithText("Изменить тариф").performClick()
@@ -224,5 +227,82 @@ class AdminPanelUiTest {
 
         composeRule.onNodeWithText("Изменить тариф").assertIsDisplayed()
         composeRule.onNodeWithText("Взять подписку для теста").assertDoesNotExist()
+    }
+    @Test fun userDetailOpensConfigsDialogAndCopiesSecretsAsSensitive() {
+        val state = adminTestState()
+        val cfg = adminTestConfigs()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test")
+        state.adminOverview = adminTestOverview(listOf(user))
+        state.adminUserConfigsLoader = { cfg }
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Люди").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Иван Петров").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Конфиги пользователя").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("ПОДПИСКА · ВСЕ КОНФИГИ ОДНИМ URL").fetchSemanticsNodes().isNotEmpty() }
+
+        composeRule.onNodeWithText("ДОСТУП ПОЛЬЗОВАТЕЛЯ · КОНФИГИ").assertIsDisplayed()
+        composeRule.onNodeWithText(cfg.key!!.subscriptionUrl).assertExists()
+        composeRule.onNodeWithText("ПРЯМЫЕ КОНФИГИ · 3").assertExists()
+        cfg.key!!.links.forEach { composeRule.onNodeWithText(it.uri).assertExists() }
+        composeRule.onNodeWithText("Клиент S-UI").assertExists()
+        composeRule.onNodeWithText("#9002 · включён").assertExists()
+
+        composeRule.onNodeWithText("Скопировать подписку").performClick()
+        composeRule.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        assertEquals(cfg.key!!.subscriptionUrl, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertTrue("Subscription clipboard must be sensitive", clipboard.primaryClipDescription?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true)
+        }
+
+        composeRule.onNodeWithContentDescription("Копировать конфиг VLESS Reality").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(cfg.key!!.links.first().uri, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+    }
+
+    @Test fun configsDialogShowsMissingKeyStateWithoutCopy() {
+        val state = adminTestState()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test")
+        state.adminUserConfigsLoader = { AdminUserConfigs(hasKey = false, message = "Ключ ещё не выпущен.", key = null, inboundIds = emptyList()) }
+        composeRule.setContent { ArtishaTheme { AppBackground { UserConfigsDialog(state, user) {} } } }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Ключ ещё не выпущен.").fetchSemanticsNodes().isNotEmpty() }
+
+        composeRule.onNodeWithText("Ключ ещё не выпущен.").assertIsDisplayed()
+        composeRule.onNodeWithText("Скопировать подписку").assertDoesNotExist()
+    }
+
+    @Test fun configsDialogRetriesAfterLoadError() {
+        val state = adminTestState()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test")
+        val cfg = adminTestConfigs()
+        var calls = 0
+        state.adminUserConfigsLoader = { if (++calls == 1) throw ApiException(502, "core_error", "S-UI временно не ответила") else cfg }
+        composeRule.setContent { ArtishaTheme { AppBackground { UserConfigsDialog(state, user) {} } } }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("S-UI временно не ответила").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Повторить").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("ПОДПИСКА · ВСЕ КОНФИГИ ОДНИМ URL").fetchSemanticsNodes().isNotEmpty() }
+
+        composeRule.onNodeWithText(cfg.key!!.subscriptionUrl).assertExists()
+        assertEquals(2, calls)
+    }
+
+    @Test fun userWithoutSuiKeyHasNoConfigsButton() {
+        val state = adminTestState()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test")
+        val noKey = user.copy(base = user.base.copy(suiClientId = null), live = false)
+        state.adminOverview = adminTestOverview(listOf(noKey))
+        composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Люди").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Иван Петров").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Изменить тариф").assertIsDisplayed()
+        composeRule.onNodeWithText("Конфиги пользователя").assertDoesNotExist()
     }
 }

@@ -17,8 +17,8 @@ android {
         applicationId = "com.artisha.engineer"
         minSdk = 24
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.12.1"
+        versionCode = 19
+        versionName = "1.13.0"
         buildConfigField("String", "SITE_URL", "\"https://artishavpn.hopto.org\"")
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://github.com/singularitypage/ArtishaVPN-Engineer/releases/latest/download/latest.json\"")
         buildConfigField("String", "UPDATE_REPO_URL", "\"https://github.com/singularitypage/ArtishaVPN-Engineer\"")

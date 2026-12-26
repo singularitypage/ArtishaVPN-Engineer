@@ -4,12 +4,19 @@
 
 - **Название:** Artisha VPN Engineer
 - **applicationId / namespace:** com.artisha.engineer
-- **Версия:** 1.12.1 (versionCode 18)
+- **Версия:** 1.13.0 (versionCode 19)
 - **Минимальная ОС:** Android 7.0 (API 24) · target/compile SDK 36
 - **Стек:** Kotlin 2.1.21, Jetpack Compose (BOM 2025.05.01), Material 3, Manrope
 - **Репозиторий:** https://github.com/singularitypage/ArtishaVPN-Engineer
 - **Подпись:** release-ключ ArtishaVPN (RSA-4096, APK Signature Scheme v2)
 - **OTA:** GitHub Releases → latest.json → APK с проверкой размера, SHA-256, package, versionCode и сертификата
+
+## Конфиги пользователя в инженерном меню (v1.13.0)
+
+- **Просмотр по требованию:** «Доступ пользователей» → карточка пользователя → «Конфиги пользователя». Показывает ссылку-подписку, прямые VLESS / Hysteria2 / Trojan URI, трафик, срок, протоколы и назначенные inbound-конфиги S-UI.
+- **Для проверки и теста:** копирование подписки и каждого конфига в один тап; на Android 13+ буфер помечается как sensitive. Полные ссылки не входят в общий `/api/admin/overview` — их отдаёт только admin-only `GET /api/admin/users/{id}/configs` после нажатия.
+- **Состояния:** понятное сообщение, если ключ не выпущен; при сбое — «Повторить». Просмотр пишется в аудит.
+- 58 Android-тестов, 0 падений; скриншот [docs/screenshots/28-admin-user-configs.png](docs/screenshots/28-admin-user-configs.png).
 
 ## Инженерное меню в стиле официального сайта (v1.11.0)
 

@@ -7,6 +7,9 @@ import com.artisha.engineer.data.AdminCounts
 import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminOverview
 import com.artisha.engineer.data.AdminUser
+import com.artisha.engineer.data.AdminUserConfigs
+import com.artisha.engineer.data.KeyInfo
+import com.artisha.engineer.data.KeyLink
 import com.artisha.engineer.data.AuditEntry
 import com.artisha.engineer.data.CoreInfo
 import com.artisha.engineer.data.Invitation
@@ -51,6 +54,24 @@ internal fun adminTestAdminUser(
         volume = planGb * 1024L * 1024L * 1024L, plan = plan,
     )
 }
+
+internal fun adminTestConfigs(
+    subscriptionUrl: String = "https://vpn.example.test:1488/demo/config-test-token-12345",
+    links: List<KeyLink> = listOf(
+        KeyLink("vless", "VLESS Reality", "vless://demo@vpn.example.test:9443?security=reality#ARTISHA-REALITY"),
+        KeyLink("hysteria2", "Hysteria2", "hysteria2://demo@vpn.example.test:447?security=tls#ARTISHA-QUIC"),
+        KeyLink("trojan", "Trojan Reality", "trojan://demo@vpn.example.test:449?security=reality#ARTISHA-TROJAN"),
+    ),
+    inboundIds: List<Long> = listOf(1L, 2L, 3L, 4L),
+): AdminUserConfigs = AdminUserConfigs(
+    hasKey = true, message = "", inboundIds = inboundIds,
+    key = KeyInfo(
+        id = 9002, name = "[Artisha Continuum] Web 0002", used = 12_000_000_000L,
+        volume = 500L * 1024L * 1024L * 1024L, expiry = System.currentTimeMillis() / 1000 + 30 * 86400,
+        enable = true, subscriptionUrl = subscriptionUrl, links = links, daysLeft = 30,
+        expired = false, percent = 2.4,
+    ),
+)
 
 internal fun adminTestOverview(
     users: List<AdminUser>,

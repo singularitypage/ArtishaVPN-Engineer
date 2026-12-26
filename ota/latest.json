@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.12.0",
-  "versionCode": 17,
-  "publishedAt": "2026-12-25T04:07:15Z",
-  "notes": "• Экран «О приложении» и кабинет теперь Artisha Continuum Engineer.\n• Чужие ключи убраны из админ-панели: нет кнопки «Взять подписку для теста».\n• Backend не отдаёт subscription_url в списке пользователей; 50 тестов, 0 падений.",
+  "versionName": "1.13.0",
+  "versionCode": 19,
+  "publishedAt": "2026-12-26T15:16:19Z",
+  "notes": "• В «Доступ пользователей» появилась кнопка «Конфиги пользователя». Показывает подписку, прямые VLESS/Hysteria2/Trojan URI, трафик, срок, протоколы и назначенные inbound-конфиги S-UI. Копирование в sensitive clipboard на Android 13+. Данные загружаются только по нажатию и просмотр пишется в аудит. 58 тестов, 0 падений.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.12.0/ArtishaContinuum-Engineer-1.12.0.apk",
-      "sha256": "874bb521dd402cea12db602a3f038d63fec49349373fadde2ce62f119bf3958e",
-      "sizeBytes": 1964284
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.13.0/ArtishaVPN-Engineer-1.13.0.apk",
+      "sha256": "1669238aa308db7cc32605620af0be1b813e4e98f81c6b150f87cc049b2dbf63",
+      "sizeBytes": 1964276
     }
   }
 }

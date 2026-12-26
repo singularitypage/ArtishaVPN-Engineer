@@ -154,6 +154,7 @@ class ApiClient(context: Context, baseUrl: String = BuildConfig.SITE_URL) {
     suspend fun markAllNotificationsRead(): JSONObject = postJson("/api/notifications/read-all")
     suspend fun deleteAllNotifications(): JSONObject = postJson("/api/notifications/delete-all")
     suspend fun adminOverview(): AdminOverview = AdminOverview.fromJson(getJson("/api/admin/overview"))
+    suspend fun adminUserConfigs(userId: Long): AdminUserConfigs = AdminUserConfigs.fromJson(getJson("/api/admin/users/$userId/configs"))
     suspend fun adminChangeUserPlan(userId: Long, code: String, days: Long): UserPlanChangeResult =
         UserPlanChangeResult.fromJson(postJson("/api/admin/users/$userId/plan", JSONObject().put("code", code).put("days", days)))
     suspend fun adminLive(): AdminLive = AdminLive.fromJson(getJson("/api/admin/live"))

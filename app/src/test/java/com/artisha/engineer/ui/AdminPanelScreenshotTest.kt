@@ -2,10 +2,12 @@ package com.artisha.engineer.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -123,5 +125,24 @@ class AdminPanelScreenshotTest {
         composeRule.setContent { ArtishaTheme { AppBackground { AdminRoot(state) } } }
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "27-admin-overview-360dp.png").absolutePath)
+    }
+
+    @Test fun adminUserConfigsDialogScreenshot() {
+        val state = adminTestState()
+        val user = adminTestAdminUser(2, "Иван Петров", "ivan@example.test", PlanInfo("plus", "Плюс", 1000))
+        state.adminOverview = adminTestOverview(listOf(user))
+        state.adminUserConfigsLoader = { adminTestConfigs() }
+        composeRule.setContent {
+            ArtishaTheme {
+                AppBackground {
+                    Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+                        UserConfigsDialogContent(state, user, {}, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("ПОДПИСКА · ВСЕ КОНФИГИ ОДНИМ URL").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(filePath = File(outputDir, "28-admin-user-configs.png").absolutePath)
     }
 }

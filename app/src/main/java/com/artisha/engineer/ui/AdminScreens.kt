@@ -46,6 +46,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.artisha.engineer.AppState
 import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminUser
+import com.artisha.engineer.data.AdminUserConfigs
 import com.artisha.engineer.data.ApiException
 import com.artisha.engineer.data.AuditEntry
 import com.artisha.engineer.data.PlanInfo
@@ -298,7 +299,7 @@ private fun AdminUsersSection(state: AppState, scope: kotlinx.coroutines.Corouti
     var createOpen by remember { mutableStateOf(false) }
     Column {
         AdminPanel(kicker = "ПОЛЬЗОВАТЕЛИ", code = "A3") {
-            AdminPanelTitle("Доступ пользователей", "Нажми на пользователя, чтобы изменить тариф, выдать код доступа, настроить лимиты или взять подписку для теста.")
+            AdminPanelTitle("Доступ пользователей", "Нажми на пользователя, чтобы изменить тариф, выдать код доступа, настроить лимиты или посмотреть его конфиги для проверки подключения.")
             PrimaryButton("Создать аккаунт вручную", icon = Icons.Rounded.PersonAdd, onClick = { createOpen = true })
             Spacer(Modifier.height(10.dp))
             if (ov == null) LoadingBox()
@@ -361,6 +362,7 @@ private fun UserDetailDialog(state: AppState, uid: Long, onClose: () -> Unit) {
     var issuedExpiry by remember(uid) { mutableStateOf(0L) }
     var editLimits by remember { mutableStateOf(false) }
     var changePlan by remember { mutableStateOf(false) }
+    var viewConfigs by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val plans = state.adminOverview?.plans?.takeIf { it.isNotEmpty() } ?: defaultPlanCatalog()
     val currentPlan = user.currentPlan(plans)
@@ -385,6 +387,7 @@ private fun UserDetailDialog(state: AppState, uid: Long, onClose: () -> Unit) {
     if (confirmDelete) ConfirmDialog("Удалить пользователя?", "Аккаунт " + b.email + " будет удалён вместе с ключом S-UI. Это действие нельзя отменить.", "Удалить", danger = true, onDismiss = { confirmDelete = false }, onConfirm = { confirmDelete = false; applyAdmin("/api/admin/users/" + uid + "/reject") { onClose() } })
     if (editLimits) LimitsDialog(state, user, onClose = { editLimits = false })
     if (changePlan) ChangePlanDialog(state, user, onClose = { changePlan = false })
+    if (viewConfigs) UserConfigsDialog(state, user, onClose = { viewConfigs = false })
     ProvideAdminSkin {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 50.dp, bottom = 16.dp), contentAlignment = Alignment.BottomCenter) {
@@ -417,6 +420,10 @@ private fun UserDetailDialog(state: AppState, uid: Long, onClose: () -> Unit) {
                         }
                         Spacer(Modifier.height(10.dp))
                         PrimaryButton("Изменить тариф", icon = Icons.Rounded.SwapHoriz, modifier = Modifier.fillMaxWidth(), onClick = { changePlan = true })
+                        if (b.suiClientId != null) {
+                            Spacer(Modifier.height(8.dp))
+                            SecondaryButton("Конфиги пользователя", icon = Icons.Rounded.Key, modifier = Modifier.fillMaxWidth(), onClick = { viewConfigs = true })
+                        }
                         if (issuedCode != null) {
                             Spacer(Modifier.height(12.dp))
                             GlassCard(color = Ab.mixGreen, line = Ab.green.copy(alpha = 0.3f), padding = 14.dp) {
@@ -471,6 +478,137 @@ private fun ProfileLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Text(label, color = Ab.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.4f))
         Text(value, color = Ab.ink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.6f))
+    }
+}
+
+@Composable
+internal fun UserConfigsDialog(state: AppState, user: AdminUser, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
+            UserConfigsDialogContent(state, user, onClose, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+internal fun UserConfigsDialogContent(state: AppState, user: AdminUser, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    var data by remember(user.id) { mutableStateOf<AdminUserConfigs?>(null) }
+    var loading by remember(user.id) { mutableStateOf(true) }
+    var error by remember(user.id) { mutableStateOf<String?>(null) }
+    var attempt by remember(user.id) { mutableIntStateOf(0) }
+    LaunchedEffect(user.id, attempt) {
+        loading = true
+        error = null
+        try {
+            val loaded = state.loadAdminUserConfigs(user.id)
+            data = loaded
+            if (loaded.hasKey && state.adminSui == null) state.loadAdminSui()
+        } catch (e: CancellationException) { throw e }
+        catch (e: ApiException) { error = e.message }
+        catch (t: Throwable) { error = t.message ?: "Не удалось загрузить конфиги" }
+        finally { loading = false }
+    }
+    ProvideAdminSkin {
+        AdminDialogCard(modifier.heightIn(max = 740.dp), padding = 18.dp) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        AdminKicker("ДОСТУП ПОЛЬЗОВАТЕЛЯ · КОНФИГИ")
+                        Spacer(Modifier.height(3.dp))
+                        Text("Конфиги пользователя", style = MaterialTheme.typography.titleLarge)
+                        Text(user.base.displayName + " · " + user.base.email, color = Ab.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    TinyIconButton(Icons.Rounded.Close, onClose, contentDescription = "Закрыть")
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Личные ключи и прямые ссылки для помощи и теста подключения. Эти данные содержат доступ пользователя — не передавай их третьим лицам.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                val cfg = data
+                when {
+                    loading -> LoadingBox()
+                    error != null -> AdminInsetCard(padding = 12.dp) {
+                        Text(error ?: "Не удалось загрузить конфиги", color = Ab.red, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryButton("Повторить", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), onClick = { attempt++ })
+                    }
+                    cfg == null || !cfg.hasKey -> AdminInsetCard(padding = 12.dp) {
+                        Text(cfg?.message?.ifBlank { "Ключ ещё не выпущен." } ?: "Ключ ещё не выпущен.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+                    }
+                    else -> UserConfigsContent(state, cfg)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Закрыть", modifier = Modifier.fillMaxWidth().clickable(onClick = onClose).padding(12.dp), color = Ab.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserConfigsContent(state: AppState, config: AdminUserConfigs) {
+    val context = LocalContext.current
+    val key = config.key
+    if (key == null) {
+        AdminInsetCard(padding = 12.dp) { Text(config.message.ifBlank { "Ключ ещё не выпущен." }, color = Ab.soft, style = MaterialTheme.typography.bodySmall) }
+        return
+    }
+    val protocols = key.links.map { it.scheme.uppercase(Locale.ROOT) }.filter { it.isNotBlank() }.distinct()
+    AdminInsetCard(padding = 12.dp) {
+        ProfileLine("Клиент S-UI", "#" + key.id + (if (key.enable) " · включён" else " · выключен"))
+        ProfileLine("Трафик", bytesHuman(key.used) + " / " + bytesHuman(key.volume))
+        ProfileLine("Срок", if (key.expiry > 0) "до " + dateShort(key.expiry) else "∞")
+        if (protocols.isNotEmpty()) ProfileLine("Протоколы", protocols.joinToString(" · "))
+    }
+    Spacer(Modifier.height(12.dp))
+    AdminKicker("ПОДПИСКА · ВСЕ КОНФИГИ ОДНИМ URL")
+    Spacer(Modifier.height(6.dp))
+    AdminInsetCard(padding = 12.dp) {
+        if (key.subscriptionUrl.isBlank()) {
+            Text("Ссылка-подписка не выдана.", color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(key.subscriptionUrl, color = Adm.bodySoft, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, lineHeight = 17.sp)
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton("Скопировать подписку", icon = Icons.Rounded.ContentCopy, modifier = Modifier.fillMaxWidth(), onClick = {
+                copySensitiveText(context, "Artisha VPN · подписка пользователя", key.subscriptionUrl)
+                state.toast("Подписка скопирована")
+            })
+            Spacer(Modifier.height(6.dp))
+            Text("Нажми «Скопировать подписку» и вставь её в тестовый клиент для проверки подключения.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (key.links.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        AdminKicker("ПРЯМЫЕ КОНФИГИ · " + key.links.size)
+        key.links.forEachIndexed { idx, link ->
+            Spacer(Modifier.height(6.dp))
+            val remark = link.remark.ifBlank { "Конфиг " + (idx + 1) }
+            AdminInsetCard(padding = 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pill(link.scheme.uppercase(Locale.ROOT).ifBlank { "LINK" }, Adm.kicker)
+                    Spacer(Modifier.width(7.dp))
+                    Text(remark, color = Adm.headline, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    TinyIconButton(Icons.Rounded.ContentCopy, onClick = {
+                        copySensitiveText(context, "Artisha VPN · " + remark, link.uri)
+                        state.toast("Конфиг скопирован: " + remark)
+                    }, contentDescription = "Копировать конфиг " + remark)
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(link.uri, color = Adm.bodySoft, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, lineHeight = 17.sp)
+            }
+        }
+    }
+    if (config.inboundIds.isNotEmpty()) {
+        val inbounds = state.adminSui?.inbounds.orEmpty().associateBy { it.id }
+        Spacer(Modifier.height(12.dp))
+        AdminKicker("НАЗНАЧЕННЫЕ INBOUND-КОНФИГИ S-UI · " + config.inboundIds.size)
+        Spacer(Modifier.height(6.dp))
+        AdminInsetCard(padding = 12.dp) {
+            config.inboundIds.forEachIndexed { idx, id ->
+                val inb = inbounds[id]
+                val label = if (inb != null) inb.type.uppercase(Locale.ROOT) + " · " + inb.tag + (if (inb.listenPort > 0) " :" + inb.listenPort else "") else "#" + id
+                Text(label, color = Adm.bodySoft, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, lineHeight = 17.sp)
+                if (idx < config.inboundIds.lastIndex) Spacer(Modifier.height(4.dp))
+            }
+        }
     }
 }
 

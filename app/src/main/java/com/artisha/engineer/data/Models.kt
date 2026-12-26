@@ -137,6 +137,21 @@ data class AdminUser(
     val id: Long get() = base.id
     companion object { fun fromJson(o: JSONObject): AdminUser = AdminUser(UserDto.fromJson(o), o.bool("is_owner"), o.bool("is_self"), o.bool("owner_appointed"), o.bool("can_demote"), o.bool("live"), o.optLong("used"), o.optLong("expiry"), o.optLong("volume"), o.optJSONObject("plan")?.let { PlanInfo.fromJson(it) }) }
 }
+data class AdminUserConfigs(
+    val hasKey: Boolean,
+    val message: String,
+    val key: KeyInfo?,
+    val inboundIds: List<Long>,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): AdminUserConfigs {
+            val ids = mutableListOf<Long>()
+            o.optJSONArray("inbound_ids")?.let { a -> for (i in 0 until a.length()) ids.add(a.optLong(i)) }
+            return AdminUserConfigs(o.bool("has_key"), o.s("message"), o.optJSONObject("key")?.let { KeyInfo.fromJson(it) }, ids)
+        }
+    }
+}
+
 data class AdminOverview(
     val users: List<AdminUser>, val invitations: List<Invitation>, val counts: AdminCounts,
     val audit: List<AuditEntry>, val nodeOnline: Boolean, val coreApiOnline: Boolean,

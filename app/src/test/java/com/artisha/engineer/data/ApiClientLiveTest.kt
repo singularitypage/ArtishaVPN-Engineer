@@ -17,7 +17,7 @@ class ApiClientLiveTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val api = ApiClient(ctx)
         val st = api.getStatus()
-        assertEquals("3.0.0", st.version)
+        assertEquals("3.4.0", st.version)
         assertTrue(st.nodeOnline)
         val methods = api.getAuthMethods()
         assertTrue(methods.google && methods.telegram)
