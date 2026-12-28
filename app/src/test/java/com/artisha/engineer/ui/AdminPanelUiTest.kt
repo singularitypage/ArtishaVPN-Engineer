@@ -76,9 +76,10 @@ class AdminPanelUiTest {
         composeRule.onNodeWithText("Люди").assertIsSelected()
         composeRule.onNodeWithText("Обзор").assertIsNotSelected()
 
-        // Swipe/scroll to the end: all eight tabs (including the last one) are reachable.
-        composeRule.onNodeWithTag(ADMIN_SECTION_TABS_TAG).performScrollToIndex(7)
+        // Swipe/scroll to the end: all nine tabs (including the last one) are reachable.
+        composeRule.onNodeWithTag(ADMIN_SECTION_TABS_TAG).performScrollToIndex(8)
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Резервный доступ").assertIsDisplayed()
         composeRule.onNodeWithText("Клиенты").assertIsDisplayed()
         composeRule.onNodeWithText("Баннер").performClick()
         composeRule.waitForIdle()

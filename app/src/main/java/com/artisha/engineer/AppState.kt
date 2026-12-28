@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.artisha.engineer.data.AdminBackupAccessLink
 import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminOverview
 import com.artisha.engineer.data.AdminUserConfigs
@@ -15,6 +16,7 @@ import com.artisha.engineer.data.AppNotification
 import com.artisha.engineer.data.ApiClient
 import com.artisha.engineer.data.ApiException
 import com.artisha.engineer.data.AuthMethods
+import com.artisha.engineer.data.BackupAccessLink
 import com.artisha.engineer.data.Maintenance
 import com.artisha.engineer.data.MePayload
 import com.artisha.engineer.data.MonitorPayload
@@ -32,6 +34,7 @@ import com.artisha.engineer.ota.AppUpdater
 import java.net.URLEncoder
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -48,10 +51,19 @@ class AppState(val context: Context) {
     var authMethods by mutableStateOf<AuthMethods?>(null)
     var androidLatest by mutableStateOf<AndroidLatest?>(null)
     var lastError by mutableStateOf<String?>(null)
+    // Backup access: developer-authored fallback links. The URLs live only in these two
+    // dedicated states; they are never merged into /api/admin/overview.
+    var backupLinks by mutableStateOf<List<BackupAccessLink>>(emptyList())
+    var backupLinksLoading by mutableStateOf(false)
+    var backupLinksError by mutableStateOf<String?>(null)
     var adminOverview by mutableStateOf<AdminOverview?>(null)
     var adminLive by mutableStateOf<AdminLive?>(null)
     var adminLoading by mutableStateOf(false)
     var adminError by mutableStateOf<String?>(null)
+    var adminBackupLinks by mutableStateOf<List<AdminBackupAccessLink>>(emptyList())
+    var adminBackupLoading by mutableStateOf(false)
+    var adminBackupError by mutableStateOf<String?>(null)
+    var adminBackupLoaded by mutableStateOf(false)
     var adminSui by mutableStateOf<SuiSnapshot?>(null)
     var adminSuiError by mutableStateOf<String?>(null)
     var adminTelemetry by mutableStateOf<TelemetryList?>(null)
@@ -76,6 +88,8 @@ class AppState(val context: Context) {
     private val deferredNotificationIds = mutableSetOf<Long>()
     private val notificationPollMutex = Mutex()
     private val meReloadMutex = Mutex()
+    private val backupAccessMutex = Mutex()
+    private val adminBackupMutex = Mutex()
     /** Test seam: lets unit tests supply notification snapshots without the network. */
     internal var notificationFeedLoader: (suspend () -> com.artisha.engineer.data.NotificationFeed)? = null
     /** Test seams for admin flows; production always uses the real ApiClient. */
@@ -83,6 +97,13 @@ class AppState(val context: Context) {
     internal var adminSuiSource: (suspend () -> SuiSnapshot)? = null
     internal var adminPlanUpdater: (suspend (userId: Long, code: String, days: Long) -> UserPlanChangeResult)? = null
     internal var adminUserConfigsLoader: (suspend (Long) -> AdminUserConfigs)? = null
+    internal var userBackupAccessSource: (suspend () -> List<BackupAccessLink>)? = null
+    internal var adminBackupAccessSource: (suspend () -> List<AdminBackupAccessLink>)? = null
+    internal var adminBackupCreator: (suspend (title: String, url: String, userIds: List<Long>) -> AdminBackupAccessLink)? = null
+    internal var adminBackupUpdater: (suspend (id: Long, title: String, url: String, userIds: List<Long>) -> AdminBackupAccessLink)? = null
+    internal var adminBackupDeleter: (suspend (id: Long) -> Unit)? = null
+    /** Test seam so logout tests never touch the network. */
+    internal var logoutSender: (suspend () -> Unit)? = null
     var previewNoNetwork by mutableStateOf(false)
     var googleWebOpen by mutableStateOf(false)
     var googleWebInvite by mutableStateOf("")
@@ -104,13 +125,21 @@ class AppState(val context: Context) {
             try { authMethods = api.getAuthMethods() } catch (_: Throwable) {}
             try { androidLatest = api.getAndroidLatest() } catch (_: Throwable) {}
             booting = false
+            if (me?.accessState == "active") loadBackupAccess()
         }
     }
 
     suspend fun reloadMe(): Boolean = meReloadMutex.withLock {
         if (previewNoNetwork) return@withLock true
-        try { me = api.getMe(); lastError = null; true }
-        catch (_: UnauthorizedException) { me = null; false }
+        try {
+            val fresh = api.getMe()
+            // A different account must never inherit cached links (user or admin side).
+            if (me?.user?.id != fresh.user.id) { clearUserBackupAccess(); clearAdminBackupAccess() }
+            me = fresh; lastError = null
+            if (fresh.accessState == "active") loadBackupAccess() else clearUserBackupAccess()
+            me != null
+        }
+        catch (_: UnauthorizedException) { me = null; clearUserBackupAccess(); clearAdminBackupAccess(); false }
         catch (t: Throwable) { lastError = msg(t); false }
     }
 
@@ -216,6 +245,85 @@ class AppState(val context: Context) {
         if (previewNoNetwork && source == null) throw IllegalStateException("Конфиги недоступны в офлайн-предпросмотре")
         return try { source?.invoke(userId) ?: api.adminUserConfigs(userId) }
         catch (e: UnauthorizedException) { me = null; throw e }
+    }
+
+    // ---- Backup access (developer-authored fallback links) ----
+
+    private fun clearUserBackupAccess() { backupLinks = emptyList(); backupLinksError = null; backupLinksLoading = false }
+    private fun clearAdminBackupAccess() { adminBackupLinks = emptyList(); adminBackupError = null; adminBackupLoading = false; adminBackupLoaded = false }
+
+    /**
+     * Loads the fallback links assigned to the signed-in user. Only an active account may see
+     * them: any other state clears the cache and never calls the endpoint. Serialised so a slow
+     * older reply cannot overwrite a newer snapshot.
+     */
+    suspend fun loadBackupAccess(): Boolean {
+        if (me?.accessState != "active") { clearUserBackupAccess(); return false }
+        val source = userBackupAccessSource
+        if (previewNoNetwork && source == null) return true
+        return backupAccessMutex.withLock {
+            if (me?.accessState != "active") { clearUserBackupAccess(); return@withLock false }
+            backupLinksLoading = true; backupLinksError = null
+            try {
+                backupLinks = source?.invoke() ?: api.getBackupAccess()
+                backupLinksError = null; true
+            } catch (e: CancellationException) { throw e }
+            catch (_: UnauthorizedException) { me = null; clearUserBackupAccess(); clearAdminBackupAccess(); false }
+            catch (t: Throwable) { backupLinksError = msg(t); false }
+            finally { backupLinksLoading = false }
+        }
+    }
+
+    /** Loads the admin backup-access list. URLs stay out of [adminOverview] by design. */
+    suspend fun loadAdminBackupAccess(quiet: Boolean = false): Boolean {
+        val source = adminBackupAccessSource
+        if (previewNoNetwork && source == null) { adminBackupLoaded = true; adminBackupError = null; return true }
+        // Serialised like the user list: the section, the refresh button and a post-save
+        // refresh may overlap, and a slow old reply must not win over a newer snapshot.
+        return adminBackupMutex.withLock {
+            if (!quiet) adminBackupLoading = true
+            try {
+                adminBackupLinks = source?.invoke() ?: api.adminBackupAccess()
+                adminBackupLoaded = true; adminBackupError = null; true
+            } catch (e: CancellationException) { throw e }
+            catch (_: UnauthorizedException) { me = null; clearUserBackupAccess(); clearAdminBackupAccess(); false }
+            catch (t: Throwable) { if (!quiet) adminBackupError = msg(t); false }
+            finally { if (!quiet) adminBackupLoading = false }
+        }
+    }
+
+    private fun mergeAdminBackupLink(item: AdminBackupAccessLink) {
+        adminBackupLinks = (adminBackupLinks.filterNot { it.id == item.id } + item)
+            .sortedWith(compareByDescending<AdminBackupAccessLink> { it.updatedAt }.thenByDescending { it.id })
+    }
+
+    /**
+     * Creates (null [id]) or updates one fallback link and refreshes the admin list. Errors are
+     * rethrown so the editor can show them inline; the saved item is merged first so the list
+     * still updates if the follow-up refresh fails. The developer may also be a recipient, so
+     * the regular user's own card is refreshed too.
+     */
+    suspend fun saveAdminBackupAccess(id: Long?, title: String, url: String, userIds: List<Long>): AdminBackupAccessLink {
+        val cleanTitle = title.trim()
+        val cleanUrl = url.trim()
+        val ids = userIds.distinct().sorted()
+        val saved = try {
+            if (id == null) adminBackupCreator?.invoke(cleanTitle, cleanUrl, ids) ?: api.adminCreateBackupAccess(cleanTitle, cleanUrl, ids)
+            else adminBackupUpdater?.invoke(id, cleanTitle, cleanUrl, ids) ?: api.adminUpdateBackupAccess(id, cleanTitle, cleanUrl, ids)
+        } catch (e: UnauthorizedException) { me = null; clearUserBackupAccess(); clearAdminBackupAccess(); throw e }
+        mergeAdminBackupLink(saved)
+        if (me?.accessState == "active") loadBackupAccess()
+        loadAdminBackupAccess(quiet = true)
+        return saved
+    }
+
+    /** Deletes one fallback link; errors are rethrown for the confirmation handler. */
+    suspend fun deleteAdminBackupAccess(id: Long) {
+        try { adminBackupDeleter?.invoke(id) ?: api.adminDeleteBackupAccess(id) }
+        catch (e: UnauthorizedException) { me = null; clearUserBackupAccess(); clearAdminBackupAccess(); throw e }
+        adminBackupLinks = adminBackupLinks.filterNot { it.id == id }
+        if (me?.accessState == "active") loadBackupAccess()
+        loadAdminBackupAccess(quiet = true)
     }
 
     suspend fun loadAdminSui() {
@@ -391,9 +499,10 @@ class AppState(val context: Context) {
         pollNotifications()
     }
     suspend fun logout() {
-        try { api.logout() } catch (_: Throwable) {}
+        try { logoutSender?.invoke() ?: api.logout() } catch (_: Throwable) {}
         me = null; adminOverview = null; adminLive = null; authNotice = null
         adminSupportTickets = emptyList(); adminSupportDetail = null; adminSupportCounts = com.artisha.engineer.data.SupportCounts(); adminSupportError = null; adminSupportOpenId = null
+        clearUserBackupAccess(); clearAdminBackupAccess()
         notifications = emptyList(); notificationUnread = 0; accessRequestNotification = null; notificationLoaded = false; deferredNotificationIds.clear()
     }
 }

@@ -93,6 +93,7 @@ class ApiClient(context: Context, baseUrl: String = BuildConfig.SITE_URL) {
     private suspend fun postJson(path: String, obj: JSONObject = JSONObject()): JSONObject = JSONObject(request("POST", path, obj.toString().toByteArray(Charsets.UTF_8), "application/json").toString(Charsets.UTF_8))
     private suspend fun postJson(path: String, obj: Map<String, Any?>): JSONObject = postJson(path, JSONObject(obj))
     private suspend fun deleteJson(path: String): JSONObject = JSONObject(request("DELETE", path).toString(Charsets.UTF_8))
+    private suspend fun putJson(path: String, obj: JSONObject = JSONObject()): JSONObject = JSONObject(request("PUT", path, obj.toString().toByteArray(Charsets.UTF_8), "application/json").toString(Charsets.UTF_8))
 
     suspend fun getStatus(): ServiceStatus { val o = getJson("/api/status"); return ServiceStatus(o.optString("version"), o.optJSONObject("node")?.optBoolean("online") == true, o.optJSONObject("node")?.optString("status") ?: "offline", o.doubleOrNull("core_latency_ms"), o.optInt("protocols"), o.optInt("countries")) }
     suspend fun getMonitor(): MonitorPayload { val o = getJson("/api/monitor"); return MonitorPayload(MonitorMetrics.fromJson(o.getJSONObject("metrics")), Maintenance.fromJson(o.getJSONObject("maintenance"))) }
@@ -173,6 +174,15 @@ class ApiClient(context: Context, baseUrl: String = BuildConfig.SITE_URL) {
     suspend fun adminSupportReply(id: Long, message: String): SupportTicketDetail = SupportTicketDetail.fromJson(postJson("/api/admin/support/tickets/" + id + "/reply", mapOf("message" to message)))
     suspend fun adminSupportClose(id: Long): SupportTicketDetail = SupportTicketDetail.fromJson(postJson("/api/admin/support/tickets/" + id + "/close"))
     suspend fun adminSupportReopen(id: Long): SupportTicketDetail = SupportTicketDetail.fromJson(postJson("/api/admin/support/tickets/" + id + "/reopen"))
+    /** Fallback links assigned to the signed-in user; the backend returns only those. */
+    suspend fun getBackupAccess(): List<BackupAccessLink> = BackupAccessLink.listFromJson(getJson("/api/backup-access"))
+    /** Admin-only list. URLs live only in this dedicated response, never in /api/admin/overview. */
+    suspend fun adminBackupAccess(): List<AdminBackupAccessLink> = AdminBackupAccessLink.listFromJson(getJson("/api/admin/backup-access"))
+    suspend fun adminCreateBackupAccess(title: String, url: String, userIds: List<Long>): AdminBackupAccessLink =
+        AdminBackupAccessLink.fromEnvelope(postJson("/api/admin/backup-access", backupAccessPayload(title, url, userIds)))
+    suspend fun adminUpdateBackupAccess(id: Long, title: String, url: String, userIds: List<Long>): AdminBackupAccessLink =
+        AdminBackupAccessLink.fromEnvelope(putJson("/api/admin/backup-access/" + id, backupAccessPayload(title, url, userIds)))
+    suspend fun adminDeleteBackupAccess(id: Long): JSONObject = deleteJson("/api/admin/backup-access/" + id)
     suspend fun adminPost(path: String, body: JSONObject = JSONObject()): JSONObject = postJson(path, body)
     suspend fun adminDelete(path: String): JSONObject = deleteJson(path)
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -33,7 +34,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +48,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.artisha.engineer.AppState
 import com.artisha.engineer.BuildConfig
+import com.artisha.engineer.data.BACKUP_ACCESS_DEFAULT_TITLE
+import com.artisha.engineer.data.BACKUP_ACCESS_DESCRIPTION
 import com.artisha.engineer.data.ApiException
+import com.artisha.engineer.data.BackupAccessLink
 import com.artisha.engineer.data.KeyInfo
 import com.artisha.engineer.data.KeyLink
 import com.artisha.engineer.data.MePayload
@@ -127,7 +133,9 @@ fun DashboardScreen(state: AppState, onOpenKey: () -> Unit) {
     val ota by AppUpdater.get(state.context).state.collectAsState()
     var refreshing by remember { mutableStateOf(false) }
     fun doRefresh() { scope.launch { refreshing = true; state.reloadMe(); state.refreshMonitorOnly(); refreshing = false } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // Entering the cabinet (tab switch, login, app start) re-reads the user's fallback links.
+    LaunchedEffect(user.id, me.accessState) { state.loadBackupAccess() }
+    LazyColumn(Modifier.fillMaxSize().testTag("dashboard-list"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { BraNdHeader("ЛИЧНЫЙ КАБИНЕТ"); Spacer(Modifier.weight(1f)); AvatarImage(state, user.avatarUrl, user.displayName, 44.dp) } }
         item { Column { Text("Привет, " + user.displayName.substringBefore(" "), style = MaterialTheme.typography.displayMedium); Spacer(Modifier.height(5.dp)); Row(verticalAlignment = Alignment.CenterVertically) { StatusDot(if (me.accessState == "active") Ab.green else Ab.amber); Spacer(Modifier.width(7.dp)); Text(user.email, color = Ab.soft, style = MaterialTheme.typography.bodySmall) } } }
         item { UpdateBanner(state) }
@@ -145,11 +153,64 @@ fun DashboardScreen(state: AppState, onOpenKey: () -> Unit) {
                 GlassCard { Eyebrow("ТВОЙ КЛЮЧ"); Spacer(Modifier.height(8.dp)); Text("Ключ ещё не выпущен", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.height(6.dp)); Text(me.keyError ?: "Обнови состояние — ядро выпустит ключ автоматически.", color = Ab.soft, style = MaterialTheme.typography.bodySmall); Spacer(Modifier.height(12.dp)); PrimaryButton("Обновить", loading = refreshing, onClick = ::doRefresh) }
             }
         }
+        // Fallback links are per-user: the backend returns only assigned items. The section is
+        // hidden for an empty reply or a non-active account; a failed load is retryable inline.
+        if (me.accessState == "active" && (state.backupLinks.isNotEmpty() || state.backupLinksError != null)) {
+            item { BackupAccessCard(state, state.backupLinks, state.backupLinksError, state.backupLinksLoading) }
+        }
         item {
             GlassCard { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Eyebrow("ИНФРАСТРУКТУРА"); Spacer(Modifier.weight(1f)); Text("обновить", color = Ab.accent, modifier = Modifier.clickable { doRefresh() }, style = MaterialTheme.typography.labelMedium) }; Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { MetricTile("Узел", if (me.nodeOnline) "ONLINE" else "OFFLINE", "ARTISHA-01", if (me.nodeOnline) Ab.green else Ab.red, Modifier.weight(1f)); MetricTile("Пинг", String.format(Locale.US, "%.1f", state.status?.coreLatencyMs ?: 0.0) + " мс", "S-UI ядро", Ab.accent, Modifier.weight(1f)) }; Spacer(Modifier.height(9.dp)); Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { MetricTile("Протоколы", (state.status?.protocols ?: 7).toString(), "подключения", Ab.violet, Modifier.weight(1f)); MetricTile("Локации", (state.status?.countries ?: 1).toString(), "сервер", Ab.teal, Modifier.weight(1f)) } }
         }
         state.androidLatest?.let { latest -> if (latest.ok) item { GlassCard(color = Ab.mixBlue, line = Ab.blue.copy(alpha = 0.25f), padding = 15.dp) { Row(verticalAlignment = Alignment.CenterVertically) { IconTile(Icons.Rounded.PhoneAndroid, Ab.blue); Spacer(Modifier.width(11.dp)); Column(Modifier.weight(1f)) { Text("Artisha Connect " + latest.versionName, style = MaterialTheme.typography.titleMedium); Text("Скачать приложение для подключения", color = Ab.muted, style = MaterialTheme.typography.bodySmall) }; SecondaryButton("APK", icon = Icons.Rounded.Download, onClick = { state.openUrl(latest.downloadUrl) }) } } } }
         item { Text("Нажми «обновить», если менял настройки с другого устройства.", color = Ab.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+    }
+}
+
+/**
+ * User-facing «Резервный доступ» card. Shows only links the backend assigned to this account;
+ * the URLs are selectable plain text (never auto-opened) and copying uses the sensitive
+ * clipboard helper. Rendered only when there is at least one link or a load error to retry.
+ */
+@Composable
+internal fun BackupAccessCard(state: AppState, links: List<BackupAccessLink>, error: String?, loading: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    GlassCard(color = Ab.mixGreen, line = Ab.teal.copy(alpha = 0.3f)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(Icons.Rounded.Backup, Ab.teal)
+            Spacer(Modifier.width(11.dp))
+            Text(BACKUP_ACCESS_DEFAULT_TITLE, style = MaterialTheme.typography.titleMedium, color = Ab.ink, modifier = Modifier.weight(1f))
+            if (links.isNotEmpty()) Pill(links.size.toString(), Ab.teal)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(BACKUP_ACCESS_DESCRIPTION, color = Ab.soft, style = MaterialTheme.typography.bodySmall)
+        links.forEachIndexed { index, link ->
+            Spacer(Modifier.height(if (index == 0) 12.dp else 9.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ab.bg.copy(alpha = 0.5f)).border(1.dp, Ab.line, RoundedCornerShape(14.dp)).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(link.displayTitle, color = Ab.ink, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (link.updatedAt > 0) Text("обновлено " + dateShort(link.updatedAt), color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(6.dp))
+                SelectionContainer {
+                    Text(link.url, color = Ab.accent, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, lineHeight = 17.sp)
+                }
+                Spacer(Modifier.height(9.dp))
+                SecondaryButton("Копировать", icon = Icons.Rounded.ContentCopy, modifier = Modifier.fillMaxWidth(), onClick = {
+                    copySensitiveText(context, "Artisha VPN · " + link.displayTitle, link.url)
+                    state.toast("Резервная ссылка скопирована")
+                })
+            }
+        }
+        if (error != null) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Warning, null, tint = Ab.amber, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(error, color = Ab.amber, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                if (!loading) Text("Повторить", color = Ab.accent, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { scope.launch { state.loadBackupAccess() } }.padding(horizontal = 6.dp, vertical = 4.dp))
+            }
+        }
     }
 }
 

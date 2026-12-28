@@ -14,8 +14,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,15 +46,19 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.artisha.engineer.AppState
+import com.artisha.engineer.data.AdminBackupAccessLink
 import com.artisha.engineer.data.AdminLive
 import com.artisha.engineer.data.AdminUser
 import com.artisha.engineer.data.AdminUserConfigs
 import com.artisha.engineer.data.ApiException
 import com.artisha.engineer.data.AuditEntry
+import com.artisha.engineer.data.BACKUP_ACCESS_DEFAULT_TITLE
 import com.artisha.engineer.data.PlanInfo
 import com.artisha.engineer.data.currentPlan
 import com.artisha.engineer.data.defaultPlanCatalog
 import com.artisha.engineer.data.initialPlanDays
+import com.artisha.engineer.data.recipientNames
+import com.artisha.engineer.data.validateBackupAccessDraft
 import com.artisha.engineer.data.validatePlanChange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -65,6 +71,10 @@ import kotlin.math.ceil
 
 internal const val ADMIN_SECTION_TABS_TAG = "admin-section-tabs"
 private const val PLAN_OPTION_TAG_PREFIX = "plan-option-"
+internal const val BACKUP_EDITOR_TITLE_TAG = "backup-editor-title"
+internal const val BACKUP_EDITOR_URL_TAG = "backup-editor-url"
+internal const val BACKUP_EDITOR_SEARCH_TAG = "backup-editor-search"
+internal const val BACKUP_RECIPIENT_TAG_PREFIX = "backup-recipient-"
 
 private enum class AdminSection(val label: String) {
     Overview("Обзор"),
@@ -75,6 +85,7 @@ private enum class AdminSection(val label: String) {
     Support("Поддержка"),
     Banner("Баннер"),
     Devices("Клиенты"),
+    Backup("Резервный доступ"),
 }
 
 /**
@@ -96,6 +107,10 @@ fun AdminRoot(state: AppState) {
             AdminSection.Sui -> state.loadAdminSui()
             AdminSection.Support -> state.loadAdminSupport()
             AdminSection.Devices -> state.loadAdminTelemetry()
+            AdminSection.Backup -> {
+                state.loadAdminBackupAccess()
+                if (state.adminOverview == null) state.loadAdmin()
+            }
             else -> Unit
         }
     }
@@ -103,6 +118,7 @@ fun AdminRoot(state: AppState) {
         scope.launch {
             state.loadAdmin(); state.loadAdminLive(); state.loadAdminSui(); state.loadAdminTelemetry()
             if (section == AdminSection.Support) state.loadAdminSupport()
+            if (section == AdminSection.Backup) state.loadAdminBackupAccess()
             lastRefresh = System.currentTimeMillis()
             state.toast("Данные обновлены")
         }
@@ -137,6 +153,7 @@ fun AdminRoot(state: AppState) {
                     AdminSection.Support -> AdminSupportSection(state, scope)
                     AdminSection.Banner -> AdminBannerSection(state, scope)
                     AdminSection.Devices -> AdminTelemetrySection(state, scope)
+                    AdminSection.Backup -> AdminBackupAccessSection(state, scope)
                 }
                 Spacer(Modifier.height(30.dp))
             }
@@ -1067,5 +1084,280 @@ private fun AdminBannerSection(state: AppState, scope: kotlinx.coroutines.Corout
             Spacer(Modifier.height(10.dp))
             InfoBanner("Если текст пустой, сервер подставит стандартное сообщение о технических работах.")
         }
+    }
+}
+
+/**
+ * Developer-side «Резервный доступ» management. The URLs are intentionally shown only here
+ * (and to assigned users): they never enter the admin overview payload or its state.
+ */
+@Composable
+private fun AdminBackupAccessSection(state: AppState, scope: kotlinx.coroutines.CoroutineScope) {
+    val links = state.adminBackupLinks
+    var editorOpen by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<AdminBackupAccessLink?>(null) }
+    var deleting by remember { mutableStateOf<AdminBackupAccessLink?>(null) }
+    Column {
+        AdminPanel(kicker = "РЕЗЕРВНЫЙ ДОСТУП", code = "A5") {
+            AdminPanelTitle(
+                "Резервный доступ",
+                "Запасные ссылки, которые разработчик вручную выдаёт конкретным пользователям. Получатели видят их в личном кабинете, остальные — нет.",
+            )
+            PrimaryButton("Добавить ссылку", icon = Icons.Rounded.Add, onClick = { editing = null; editorOpen = true })
+            Spacer(Modifier.height(10.dp))
+            when {
+                links.isEmpty() && state.adminBackupError != null -> AdminInsetCard(padding = 12.dp) {
+                    Text(state.adminBackupError ?: "Не удалось загрузить резервные ссылки", color = Ab.red, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton("Повторить", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), onClick = { scope.launch { state.loadAdminBackupAccess() } })
+                }
+                links.isEmpty() && (state.adminBackupLoading || !state.adminBackupLoaded) -> LoadingBox()
+                links.isEmpty() -> EmptyMessage("Резервных ссылок пока нет")
+                else -> Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    links.forEach { item ->
+                        AdminBackupAccessRow(
+                            state = state,
+                            item = item,
+                            users = state.adminOverview?.users.orEmpty(),
+                            onEdit = { editing = item; editorOpen = true },
+                            onDelete = { deleting = item },
+                        )
+                    }
+                    if (state.adminBackupError != null) {
+                        Text(state.adminBackupError ?: "", color = Ab.amber, style = MaterialTheme.typography.bodySmall)
+                        SecondaryButton("Повторить", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), onClick = { scope.launch { state.loadAdminBackupAccess() } })
+                    }
+                }
+            }
+        }
+    }
+    if (editorOpen) AdminBackupAccessEditorDialog(state, editing, onClose = { editorOpen = false })
+    deleting?.let { item ->
+        ConfirmDialog(
+            "Удалить резервный доступ?",
+            "Ссылка «" + item.displayTitle + "» пропадёт у всех назначенных пользователей. Это действие нельзя отменить.",
+            "Удалить навсегда",
+            danger = true,
+            onDismiss = { deleting = null },
+            onConfirm = {
+                deleting = null
+                scope.launch {
+                    try {
+                        state.deleteAdminBackupAccess(item.id)
+                        state.toast("Резервный доступ удалён")
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: ApiException) { state.toast(e.message) }
+                    catch (t: Throwable) { state.toast(t.message ?: "Не удалось удалить резервный доступ") }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AdminBackupAccessRow(
+    state: AppState,
+    item: AdminBackupAccessLink,
+    users: List<AdminUser>,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val context = LocalContext.current
+    val names = item.recipientNames(users)
+    AdminInsetCard(padding = 13.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(item.displayTitle, color = Adm.headline, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (item.updatedAt > 0) Text("обновлено " + timeAgo(item.updatedAt), color = Adm.statSub, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.width(8.dp))
+            AdminLivePill("ПОЛУЧАТЕЛИ: " + item.recipientCount, if (item.userIds.isEmpty()) Adm.statAmber else Adm.kicker)
+            Spacer(Modifier.width(7.dp))
+            TinyIconButton(Icons.Rounded.ContentCopy, onClick = {
+                copySensitiveText(context, "Artisha VPN · " + item.displayTitle, item.url)
+                state.toast("Резервная ссылка скопирована")
+            }, tint = Adm.kicker, contentDescription = "Копировать резервную ссылку " + item.displayTitle)
+        }
+        Spacer(Modifier.height(9.dp))
+        AdminKicker("ССЫЛКА")
+        Spacer(Modifier.height(5.dp))
+        SelectionContainer {
+            Text(item.url, color = Adm.bodySoft, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.height(9.dp))
+        AdminKicker("ПОЛУЧАТЕЛИ · " + item.recipientCount)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (names.isEmpty()) "Никому не назначено — ссылка скрыта от всех пользователей." else names.joinToString(", "),
+            color = if (names.isEmpty()) Adm.statAmber else Adm.bodySoft,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            SecondaryButton("Изменить", icon = Icons.Rounded.Edit, modifier = Modifier.weight(1f), onClick = onEdit)
+            SecondaryButton("Удалить", icon = Icons.Rounded.Delete, modifier = Modifier.weight(1f), color = Ab.red, onClick = onDelete)
+        }
+    }
+}
+
+/**
+ * Create/edit dialog: optional title, required multiline URL, recipient checkboxes with a
+ * search filter. Saving with zero recipients is explicit (the link is then hidden from users),
+ * and validation mirrors the backend before the request is sent.
+ */
+@Composable
+private fun AdminBackupAccessEditorDialog(state: AppState, item: AdminBackupAccessLink?, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val users = state.adminOverview?.users.orEmpty()
+    var title by remember(item?.id) { mutableStateOf(item?.title.orEmpty()) }
+    var url by remember(item?.id) { mutableStateOf(item?.url.orEmpty()) }
+    var selected by remember(item?.id) { mutableStateOf(item?.userIds?.toSet() ?: emptySet()) }
+    var query by remember(item?.id) { mutableStateOf("") }
+    var busy by remember(item?.id) { mutableStateOf(false) }
+    var err by remember(item?.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item?.id) { if (state.adminOverview == null) state.loadAdmin() }
+    val validation = validateBackupAccessDraft(title, url)
+    val normalizedQuery = query.trim()
+    val filtered = users.filter {
+        normalizedQuery.isEmpty() || it.base.displayName.contains(normalizedQuery, ignoreCase = true) || it.base.email.contains(normalizedQuery, ignoreCase = true)
+    }
+    // A recipient missing from the loaded roster must not be dropped silently: keep it visible
+    // as its own checked row so it can be kept or unticked explicitly.
+    val missingIds = if (users.isEmpty()) emptyList() else selected.filter { id -> users.none { it.id == id } }.sorted()
+    ProvideAdminSkin {
+        Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 50.dp, bottom = 16.dp), contentAlignment = Alignment.BottomCenter) {
+                AdminDialogCard(Modifier.fillMaxWidth(), padding = 18.dp) {
+                    Column(Modifier.heightIn(max = 720.dp).verticalScroll(rememberScrollState())) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                AdminKicker(if (item == null) "РЕЗЕРВНЫЙ ДОСТУП · НОВАЯ ССЫЛКА" else "РЕЗЕРВНЫЙ ДОСТУП · #" + item.id)
+                                Spacer(Modifier.height(3.dp))
+                                Text(if (item == null) "Новая резервная ссылка" else "Изменить резервную ссылку", style = MaterialTheme.typography.titleLarge)
+                            }
+                            TinyIconButton(Icons.Rounded.Close, { if (!busy) onClose() }, contentDescription = "Закрыть")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Ссылка видна только выбранным получателям — в разделе «Резервный доступ» личного кабинета. В общий обзор админки она не попадает.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(12.dp))
+                        AppField(title, { title = it.take(160); err = null }, "Название (необязательно)", modifier = Modifier.testTag(BACKUP_EDITOR_TITLE_TAG), placeholder = BACKUP_ACCESS_DEFAULT_TITLE, enabled = !busy)
+                        Spacer(Modifier.height(9.dp))
+                        AppField(url, { url = it; err = null }, "Ссылка", modifier = Modifier.testTag(BACKUP_EDITOR_URL_TAG).heightIn(min = 112.dp, max = 220.dp), enabled = !busy, singleLine = false)
+                        Spacer(Modifier.height(6.dp))
+                        validation?.let { Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }
+                        err?.let { Spacer(Modifier.height(4.dp)); Text(it, color = Ab.red, style = MaterialTheme.typography.bodySmall) }
+                        Spacer(Modifier.height(14.dp))
+                        AdminKicker("ПОЛУЧАТЕЛИ · ВЫБРАНО " + selected.size)
+                        Spacer(Modifier.height(5.dp))
+                        Text("Отметь, кто увидит ссылку. Если не выбрать никого, она будет скрыта от всех пользователей.", color = Ab.muted, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        AppField(query, { query = it; err = null }, "Поиск по имени или email", modifier = Modifier.testTag(BACKUP_EDITOR_SEARCH_TAG), enabled = !busy)
+                        Spacer(Modifier.height(7.dp))
+                        when {
+                            users.isEmpty() && state.adminLoading -> LoadingBox()
+                            users.isEmpty() -> AdminInsetCard(padding = 12.dp) {
+                                Text("Список пользователей ещё не загружен. Получателей можно назначить после обновления списка.", color = Adm.statAmber, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(8.dp))
+                                SecondaryButton("Загрузить пользователей", icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { scope.launch { state.loadAdmin() } })
+                            }
+                            else -> Column(Modifier.fillMaxWidth().heightIn(max = 270.dp).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(14.dp)).border(1.dp, Adm.line, RoundedCornerShape(14.dp))) {
+                                if (filtered.isEmpty()) EmptyMessage("Пользователи не найдены")
+                                else filtered.forEachIndexed { index, u ->
+                                    BackupRecipientRow(
+                                        name = u.base.displayName,
+                                        email = u.base.email,
+                                        admin = u.base.isAdmin,
+                                        checked = u.id in selected,
+                                        enabled = !busy,
+                                        tag = BACKUP_RECIPIENT_TAG_PREFIX + u.id,
+                                        onToggle = { checked -> selected = if (checked) selected + u.id else selected - u.id },
+                                    )
+                                    if (index != filtered.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Adm.rowLine))
+                                }
+                            }
+                        }
+                        if (missingIds.isNotEmpty()) {
+                            Spacer(Modifier.height(9.dp))
+                            AdminKicker("НЕТ В СПИСКЕ ПОЛЬЗОВАТЕЛЕЙ · " + missingIds.size, Adm.statAmber)
+                            Spacer(Modifier.height(4.dp))
+                            missingIds.forEach { id ->
+                                BackupRecipientRow(
+                                    name = "Пользователь #" + id,
+                                    email = "Нет в текущем списке пользователей",
+                                    admin = false,
+                                    checked = id in selected,
+                                    enabled = !busy,
+                                    tag = BACKUP_RECIPIENT_TAG_PREFIX + id,
+                                    onToggle = { checked -> selected = if (checked) selected + id else selected - id },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (selected.isEmpty()) "Никому не назначено — ссылка будет скрыта от всех пользователей." else "Выбрано получателей: " + selected.size,
+                            color = if (selected.isEmpty()) Adm.statAmber else Adm.green,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.height(13.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondaryButton("Отмена", modifier = Modifier.weight(1f), enabled = !busy, onClick = onClose)
+                            PrimaryButton(
+                                if (busy) "Сохраняем…" else "Сохранить",
+                                modifier = Modifier.weight(1f),
+                                enabled = !busy && validation == null,
+                                loading = busy,
+                                onClick = {
+                                    val problem = validateBackupAccessDraft(title, url)
+                                    if (problem != null) { err = problem; return@PrimaryButton }
+                                    scope.launch {
+                                        busy = true; err = null
+                                        try {
+                                            state.saveAdminBackupAccess(item?.id, title, url, selected.toList())
+                                            state.toast(if (item == null) "Резервный доступ добавлен" else "Резервный доступ сохранён")
+                                            onClose()
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (e: ApiException) { err = e.message }
+                                        catch (t: Throwable) { err = t.message ?: "Не удалось сохранить резервный доступ" }
+                                        finally { busy = false }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupRecipientRow(
+    name: String,
+    email: String,
+    admin: Boolean,
+    checked: Boolean,
+    enabled: Boolean,
+    tag: String,
+    onToggle: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle).testTag(tag).padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = CheckboxDefaults.colors(
+                checkedColor = Adm.primaryEnd, uncheckedColor = Adm.muted, checkmarkColor = Color.White,
+                disabledCheckedColor = Adm.primaryEnd.copy(alpha = 0.4f), disabledUncheckedColor = Adm.dim,
+            ),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = Adm.headline, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(email, color = Adm.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (admin) { Spacer(Modifier.width(6.dp)); Pill("ADMIN", Adm.statAmber) }
     }
 }

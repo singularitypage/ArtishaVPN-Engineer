@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "versionName": "1.13.0",
-  "versionCode": 19,
-  "publishedAt": "2026-12-26T15:16:19Z",
-  "notes": "• В «Доступ пользователей» появилась кнопка «Конфиги пользователя». Показывает подписку, прямые VLESS/Hysteria2/Trojan URI, трафик, срок, протоколы и назначенные inbound-конфиги S-UI. Копирование в sensitive clipboard на Android 13+. Данные загружаются только по нажатию и просмотр пишется в аудит. 58 тестов, 0 падений.",
+  "versionName": "1.14.0",
+  "versionCode": 20,
+  "publishedAt": "2026-12-28T15:20:56Z",
+  "notes": "• В личном кабинете появился раздел «Резервный доступ» с описанием «Он предназначен, если твоя основная подписка не работает.». Видны только ссылки, назначенные текущему пользователю; копирование в один тап (sensitive clipboard на Android 13+), ссылки не открываются автоматически. • В инженерной панели — вкладка «Резервный доступ»: добавление, изменение и удаление ссылок, выбор получателей с поиском, сохранение без получателей. • 31 новый Android-тест (всего 89), 86 офлайн-тестов проходят.",
   "apks": {
     "universal": {
-      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.13.0/ArtishaVPN-Engineer-1.13.0.apk",
-      "sha256": "1669238aa308db7cc32605620af0be1b813e4e98f81c6b150f87cc049b2dbf63",
-      "sizeBytes": 1964276
+      "url": "https://github.com/singularitypage/ArtishaVPN-Engineer/releases/download/v1.14.0/ArtishaVPN-Engineer-1.14.0.apk",
+      "sha256": "12c253c02c3890da48a26794f1cc4b5fb9de440e2c1a5e69ad72b3a54409a4ba",
+      "sizeBytes": 2013428
     }
   }
 }
